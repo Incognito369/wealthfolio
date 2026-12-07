@@ -14,10 +14,10 @@ on:
       target:
         description: "Windows target"
         type: choice
-        default: aarch64-pc-windows-msvc
+        default: x86_64-pc-windows-msvc
         options:
-          - aarch64-pc-windows-msvc
           - x86_64-pc-windows-msvc
+          - aarch64-pc-windows-msvc
       sign:
         description: "Authenticode-sign (the windows-signing environment must allow this branch)"
         type: boolean
@@ -31,7 +31,7 @@ jobs:
       id-token: write
     environment: ${{ inputs.sign && 'windows-signing' || '' }}
     env:
-      TARGET: ${{ inputs.target || 'aarch64-pc-windows-msvc' }}
+      TARGET: ${{ inputs.target || 'x86_64-pc-windows-msvc' }}
 
     steps:
       - name: Checkout repository
@@ -53,11 +53,10 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
-          # Reuse the caches warmed on main by cache-warm.yml.
           shared-key:
             release-${{ env.TARGET == 'aarch64-pc-windows-msvc' && 'windows-aarch64' ||
             'windows-x86_64' }}
-          save-if: false
+          save-if: true
 
       - name: Sync node version and setup cache
         uses: actions/setup-node@v4
@@ -94,13 +93,11 @@ jobs:
           CONNECT_AUTH_PUBLISHABLE_KEY: ${{ vars.CONNECT_AUTH_PUBLISHABLE_KEY }}
           CONNECT_API_URL: ${{ vars.CONNECT_API_URL }}
           CONNECT_OAUTH_CALLBACK_URL: ${{ vars.CONNECT_OAUTH_CALLBACK_URL }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
           AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
         with:
           args:
-            --target ${{ env.TARGET }} --bundles nsis ${{ steps.win-signing.outputs.args }} --
+            --target ${{ env.TARGET }} --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}' ${{ steps.win-signing.outputs.args }} --
             --locked
 
       - name: Verify Authenticode signatures
