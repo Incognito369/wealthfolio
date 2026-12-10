@@ -18,6 +18,7 @@ import type {
   ImportMappingData,
   ImportTemplateScope,
   NewAsset,
+  StatementFormat,
 } from "@/lib/types";
 import {
   applyAssetResolution,
@@ -116,6 +117,13 @@ export interface DraftActivity {
   isExternal?: boolean;
   /** Draft-only provenance used to safely recompute an inferred credit boundary. */
   boundaryInference?: "expense-reversal";
+  /** The statement's own id for the row (an OFX FITID scoped to its account). */
+  sourceRecordId?: string;
+  /**
+   * The id of the earlier record this one corrects or deletes. Corrections
+   * aren't applied, so the draft stays a review error until it is skipped.
+   */
+  correctionOf?: string;
 
   isin?: string;
 
@@ -174,17 +182,24 @@ export interface ImportState {
   step: ImportStep;
   stepOrder: ImportStep[];
   file: File | null;
+  /** Set when the file is a typed statement (OFX) rather than a CSV. */
+  statementFormat: StatementFormat | null;
   parseConfig: ParseConfig;
   headers: string[];
   parsedRows: string[][];
   // Indexes into parsedRows left out of this import in Mapping; not part of the template
   skippedRowIndexes: number[];
+  // Built-in importers that recognize the parsed file
+  detectedImporters: string[];
   mapping: ImportMappingData | null;
   draftActivities: DraftActivity[];
   assetPreviewItems: ImportAssetPreviewItem[];
   pendingImportAssets: Record<string, PendingImportAsset>;
   selectedTemplateId: string | null;
   selectedTemplateScope: ImportTemplateScope | null;
+  /** The selected template is an importer picked for the file, by detection or
+   * the account's link, not by the user; it follows the file. */
+  selectedTemplateAutomatic: boolean;
   suppressLinkedTemplate: boolean;
   duplicates: Record<string, string>; // idempotencyKey -> existingActivityId
   importResult: ImportResult | null;
@@ -220,16 +235,19 @@ const INITIAL_STATE: ImportState = {
   step: "upload",
   stepOrder: ["upload", "mapping", "assets", "review", "confirm", "result"],
   file: null,
+  statementFormat: null,
   parseConfig: defaultParseConfig,
   headers: [],
   parsedRows: [],
   skippedRowIndexes: [],
+  detectedImporters: [],
   mapping: null,
   draftActivities: [],
   assetPreviewItems: [],
   pendingImportAssets: {},
   selectedTemplateId: null,
   selectedTemplateScope: null,
+  selectedTemplateAutomatic: false,
   suppressLinkedTemplate: false,
   duplicates: {},
   importResult: null,
@@ -250,9 +268,13 @@ const INITIAL_STATE: ImportState = {
 
 export type ImportAction =
   | { type: "SET_FILE"; payload: File }
+  | { type: "SET_STATEMENT_FORMAT"; payload: StatementFormat | null }
   | { type: "SET_ACCOUNT_ID"; payload: string }
   | { type: "SET_PARSE_CONFIG"; payload: Partial<ParseConfig> }
-  | { type: "SET_PARSED_DATA"; payload: { headers: string[]; rows: string[][] } }
+  | {
+      type: "SET_PARSED_DATA";
+      payload: { headers: string[]; rows: string[][]; detectedImporters?: string[] };
+    }
   | { type: "SET_SKIPPED_ROWS"; payload: number[] }
   | { type: "SET_MAPPING"; payload: ImportMappingData }
   | { type: "SET_DRAFT_ACTIVITIES"; payload: DraftActivity[] }
@@ -272,7 +294,7 @@ export type ImportAction =
   | { type: "CLEAR_PENDING_IMPORT_ASSETS" }
   | {
       type: "SET_SELECTED_TEMPLATE";
-      payload: { id: string | null; scope: ImportTemplateScope | null };
+      payload: { id: string | null; scope: ImportTemplateScope | null; automatic: boolean };
     }
   | { type: "SET_SUPPRESS_LINKED_TEMPLATE"; payload: boolean }
   | { type: "SET_DUPLICATES"; payload: Record<string, string> }
@@ -381,7 +403,10 @@ function importReducer(state: ImportState, action: ImportAction): ImportState {
 
   switch (action.type) {
     case "SET_FILE":
-      return { ...state, file: action.payload };
+      return { ...state, file: action.payload, statementFormat: null };
+
+    case "SET_STATEMENT_FORMAT":
+      return { ...state, statementFormat: action.payload };
 
     case "SET_ACCOUNT_ID":
       return { ...state, accountId: action.payload };
@@ -399,6 +424,7 @@ function importReducer(state: ImportState, action: ImportAction): ImportState {
         parsedRows: action.payload.rows,
         // A new parse can renumber rows, so skips from the old rows no longer apply
         skippedRowIndexes: [],
+        detectedImporters: action.payload.detectedImporters ?? [],
       };
 
     case "SET_SKIPPED_ROWS":
@@ -498,6 +524,7 @@ function importReducer(state: ImportState, action: ImportAction): ImportState {
         ...state,
         selectedTemplateId: action.payload.id,
         selectedTemplateScope: action.payload.scope,
+        selectedTemplateAutomatic: action.payload.automatic,
       };
 
     case "SET_SUPPRESS_LINKED_TEMPLATE":
@@ -749,6 +776,7 @@ export function ImportProvider({ children, initialAccountId }: ImportProviderPro
                 comment: draft.comment,
                 fxRate: draft.fxRate,
                 subtype: draft.subtype,
+                sourceRecordId: draft.sourceRecordId,
               }) satisfies Partial<ActivityImport>,
           ) as ActivityImport[];
 

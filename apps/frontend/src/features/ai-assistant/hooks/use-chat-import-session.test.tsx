@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountType, ActivityType } from "@/lib/constants";
+import type { InterpretStatementRequest } from "@/lib/types";
 import type { ImportCsvMappingOutput } from "../types";
 import { useChatImportSession } from "./use-chat-import-session";
 
@@ -14,6 +15,8 @@ const adapterMocks = vi.hoisted(() => ({
   checkActivitiesImport: vi.fn(),
   createAsset: vi.fn(),
   importActivities: vi.fn(),
+  interpretStatement: vi.fn(),
+  linkAccountTemplate: vi.fn(),
   parseCsv: vi.fn(),
   previewImportAssets: vi.fn(),
   saveAccountImportMapping: vi.fn(),
@@ -27,6 +30,66 @@ const adapterMocks = vi.hoisted(() => ({
 const spendingInvalidationMocks = vi.hoisted(() => ({
   invalidateSpendingCaches: vi.fn(),
 }));
+
+/**
+ * Stands in for the backend interpreter on the plain tables these tests use:
+ * it reads the table the parseCsv mock last returned, takes each mapped
+ * column as written and matches type labels exactly.
+ */
+async function fakeInterpretStatement(
+  _file: File,
+  { mapping: statementMapping }: InterpretStatementRequest,
+) {
+  const parsed = (await adapterMocks.parseCsv.mock.results.at(-1)?.value) as
+    | { headers: string[]; rows: string[][] }
+    | undefined;
+  const headers = parsed?.headers ?? [];
+  const cell = (row: string[], field: string): string | null => {
+    const mapped = statementMapping.fieldMappings[field];
+    const names = mapped === undefined ? [] : Array.isArray(mapped) ? mapped : [mapped];
+    for (const name of names) {
+      const value = row[headers.lastIndexOf(name)]?.trim();
+      if (value) return value;
+    }
+    return null;
+  };
+  const activityType = (label: string | null) =>
+    Object.entries(statementMapping.activityMappings).find(([, labels]) =>
+      labels?.some((value) => value.toUpperCase() === label?.toUpperCase()),
+    )?.[0] ?? null;
+  return {
+    activities: (parsed?.rows ?? []).map((row, sourceRow) => {
+      const date = cell(row, "date");
+      return {
+        sourceRow,
+        lineNumber: sourceRow + 1,
+        date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00.000Z` : (date ?? ""),
+        activityType: activityType(cell(row, "activityType")),
+        subtype: null,
+        symbol: statementMapping.ignoreAssetFields ? null : cell(row, "symbol"),
+        symbolName: null,
+        isin: null,
+        instrumentType: null,
+        exchangeMic: null,
+        quoteCcy: null,
+        quoteMode: null,
+        providerId: null,
+        providerSymbol: null,
+        quantity: statementMapping.ignoreAssetFields ? null : cell(row, "quantity"),
+        unitPrice: statementMapping.ignoreAssetFields ? null : cell(row, "unitPrice"),
+        amount: cell(row, "amount")?.replace(/^-/, "") ?? null,
+        fee: cell(row, "fee"),
+        tax: null,
+        fxRate: null,
+        currency: cell(row, "currency"),
+        accountId: cell(row, "account"),
+        comment: cell(row, "comment"),
+        isExternal: null,
+      };
+    }),
+    diagnostics: [],
+  };
+}
 
 vi.mock("@/adapters", () => adapterMocks);
 vi.mock("@/features/spending/lib/invalidation", () => spendingInvalidationMocks);
@@ -98,6 +161,7 @@ describe("useChatImportSession", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    adapterMocks.interpretStatement.mockImplementation(fakeInterpretStatement);
     adapterMocks.parseCsv.mockResolvedValue({
       headers: ["Date", "Symbol", "Quantity", "Price", "Type"],
       rows: [["2024-01-15", "NEWCO", "2", "10", "Buy"]],
@@ -167,6 +231,71 @@ describe("useChatImportSession", () => {
       ],
     });
     expect(spendingInvalidationMocks.invalidateSpendingCaches).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the file with the importer the tool names and links its template", async () => {
+    adapterMocks.linkAccountTemplate.mockResolvedValue(undefined);
+    adapterMocks.parseCsv.mockResolvedValue({
+      headers: ["effective_date", "account_id", "activity_type", "net_cash_amount"],
+      rows: [["2026-01-02", "WK1", "MoneyMovement", "10"]],
+      detectedConfig: { defaultCurrency: "CAD" },
+      errors: [],
+      rowCount: 1,
+      detectedImporters: ["wealthsimple"],
+    });
+    adapterMocks.interpretStatement.mockResolvedValue({
+      activities: [
+        {
+          ...(
+            await fakeInterpretStatement(new File([], "x"), {
+              parseConfig: {},
+              mapping: { fieldMappings: {}, activityMappings: {}, symbolMappings: {} },
+            } as unknown as InterpretStatementRequest)
+          ).activities[0],
+          date: "2026-01-02T05:00:00.000Z",
+          activityType: "DEPOSIT",
+          amount: "10",
+          currency: "CAD",
+          accountId: "WK1",
+        },
+      ],
+      diagnostics: [],
+    });
+    const importerMapping: ImportCsvMappingOutput = {
+      ...mapping,
+      csvContent:
+        "effective_date,account_id,activity_type,net_cash_amount\n2026-01-02,WK1,MoneyMovement,10",
+      appliedMapping: {
+        ...mapping.appliedMapping,
+        fieldMappings: {},
+        activityMappings: {},
+      },
+      importer: "wealthsimple",
+    };
+
+    const { result } = renderHook(() => useChatImportSession({ mapping: importerMapping }), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    const request = adapterMocks.interpretStatement.mock.calls[0]?.[1] as InterpretStatementRequest;
+    expect(request.importer).toBe("wealthsimple");
+    expect(request.mapping.fieldMappings).toMatchObject({
+      account: "account_id",
+      activityType: "activity_type",
+    });
+
+    await act(async () => {
+      await result.current.confirm();
+    });
+
+    // As picking the importer in the wizard does; no mapping of its own is saved.
+    expect(adapterMocks.linkAccountTemplate).toHaveBeenCalledWith(
+      "acct-1",
+      "system_wealthsimple",
+      "CSV_ACTIVITY",
+    );
+    expect(adapterMocks.saveAccountImportMapping).not.toHaveBeenCalled();
   });
 
   it("saves the repaired mapping used for a successful chat import", async () => {

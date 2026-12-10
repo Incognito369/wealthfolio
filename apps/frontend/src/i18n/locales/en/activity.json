@@ -310,7 +310,7 @@
     "go_to_account": "Go to Account"
   },
   "page": {
-    "import_from_csv": "Import from CSV",
+    "import_from_csv": "Import from file",
     "transfer_holdings": "Transfer Holdings",
     "add_personal_asset": "Add Personal Asset",
     "connect_account": "Connect Account",
@@ -884,7 +884,7 @@
     "loading": "Loading...",
     "no_activities": "No activities",
     "no_activities_filtered": "No activities match your filters.",
-    "no_activities_desc": "Add your first activity to get started.",
+    "no_activities_desc": "Add your first activity or import activities from a CSV or Excel file.",
     "clear_filters": "Clear filters",
     "ratio": "Ratio",
     "premium": "Premium",
@@ -917,7 +917,8 @@
       "reviewActivities": "Review Activities",
       "reviewTransactions": "Review Transactions",
       "reviewHoldings": "Review Holdings",
-      "import": "Import"
+      "import": "Import",
+      "assignAccounts": "Assign Accounts"
     },
     "page": {
       "titleActivities": "Import Activities",
@@ -947,11 +948,11 @@
       "selectAccount": "Select Account",
       "selectAccountHelp": "Choose the default account for imported activities. If your CSV includes an Account column with valid account ids, those will take priority for each row.",
       "noAccountSelected": "No account selected",
-      "uploadCsv": "Upload CSV File",
+      "uploadCsv": "Upload File",
       "uploadCsvHelp": "After uploading, double-check the Parse Settings below — make sure the delimiter, date format, and rows to skip match your file.",
       "selectFormat": "Select Format",
       "optional": "optional",
-      "csvPreview": "CSV Preview",
+      "csvPreview": "File Preview",
       "rows_one": "{{count}} row",
       "rows_other": "{{count}} rows",
       "parsed": "Parsed",
@@ -960,10 +961,16 @@
       "processingFile": "Processing file...",
       "clickToUpload": "Click to upload",
       "orDrop": "or drop",
-      "csvOnly": "CSV only",
+      "csvOrExcel": "CSV or Excel (.xlsx)",
       "removeFile": "Remove File",
-      "failedToParse": "Failed to parse CSV file",
-      "failedToReparse": "Failed to re-parse CSV"
+      "failedToParse": "Failed to read the file",
+      "failedToReparse": "Failed to re-read the file",
+      "uploadStatementHelp": "CSV and Excel files are mapped column by column, so check the Parse Settings below after uploading. OFX and QFX bank and credit card statements are read as they are.",
+      "csvExcelOrOfx": "CSV, Excel (.xlsx), OFX or QFX",
+      "statementPreview": "Statement Preview",
+      "ofxDetected": "OFX statement",
+      "ofxDetectedHelp": "The statement's fields are read as they are, so there are no columns to map. Next, choose the account for each account in the file.",
+      "statementNotForHoldings": "OFX statements can only be imported into accounts that track transactions."
     },
     "parseSettings": {
       "title": "Parse Settings",
@@ -1029,6 +1036,16 @@
       "failedToApply": "Failed to apply the import template.",
       "failedToSave": "Failed to save the import template.",
       "failedToDelete": "Failed to delete the import template."
+    },
+    "importer": {
+      "mismatchTitle": "This file isn't a {{name}} export",
+      "mismatchDescription": "The selected format reads only that export. Choose another format, or upload the export again.",
+      "offerTitle": "This looks like a {{name}} export",
+      "offerDescription": "The built-in importer reads its types, transfers, splits and currency conversions for you.",
+      "offerAction": "Use the {{name}} importer",
+      "readByTitle": "Read by the {{name}} importer",
+      "readByDescription": "The importer turns each row into an activity, with its type, amount and date. Choose an account for each account in the file; you can check every row in review.",
+      "accountsTitle": "Accounts in the file"
     },
     "mapping": {
       "fields": "Fields",
@@ -1497,6 +1514,13 @@
       "transfer": "Cash Advance / Balance Transfer",
       "refund": "Refund",
       "interest": "Interest"
+    },
+    "statementAccounts": {
+      "title": "Accounts in this statement",
+      "statementAccount": "Account in the statement",
+      "importInto": "Import into",
+      "transactions_one": "{{count}} transaction",
+      "transactions_other": "{{count}} transactions"
     }
   },
   "validation": {
@@ -1536,7 +1560,8 @@
     "fx_non_negative": "FX rate cannot be negative",
     "transfer_pair": "A transfer pair needs both legs, in two currencies when they share an account",
     "more": " (+{{remaining}} more)",
-    "amount_is_required_for_deposit_withdrawal_activities": "Amount is required for deposit/withdrawal activities"
+    "amount_is_required_for_deposit_withdrawal_activities": "Amount is required for deposit/withdrawal activities",
+    "statement_correction": "This record corrects or deletes an earlier transaction in the statement, and corrections aren't applied. Skip this row, then edit or delete the earlier transaction by hand."
   },
   "validationFields": {
     "external": "External Transfer",

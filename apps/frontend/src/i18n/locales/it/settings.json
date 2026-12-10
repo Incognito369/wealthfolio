@@ -82,6 +82,7 @@
   "accounts_operations_edit": "Modifica",
   "accounts_delete_title": "Sei sicuro di voler eliminare questo conto e i movimenti correlati?",
   "accounts_delete_description": "Questa azione non può essere annullata.",
+  "accounts_broker_delete_description": "La sincronizzazione del broker aggiungerà di nuovo questo conto con lo storico fornito dal tuo broker. Per rimuoverlo definitivamente, escludilo dalla sincronizzazione in Connect.",
   "accounts_form_update_title": "Aggiorna conto",
   "accounts_form_add_title": "Aggiungi conto",
   "accounts_form_update_description": "Aggiorna le informazioni del conto",
@@ -566,7 +567,7 @@
     "form_archive_label": "Archivia questo conto",
     "form_archive_hint": "— viene rimosso dal portafoglio, può essere ripristinato in seguito",
     "mode_switch_title": "Passa alla modalità Transazioni",
-    "mode_switch_description": "Il valore del tuo conto e lo storico della performance verranno ricostruiti interamente dalle transazioni. Le istantanee delle posizioni esistenti verranno eliminate.",
+    "mode_switch_description": "Il valore del tuo conto e lo storico della performance verranno ricostruiti interamente dalle transazioni. Le istantanee delle posizioni esistenti vengono conservate ma non usate finché il conto segue le transazioni; tornando a Posizioni vengono usate di nuovo.",
     "mode_switch_checklist_title": "Assicurati che le tue transazioni siano complete",
     "mode_switch_checklist_recorded": "Tutti gli acquisti, le vendite, i depositi e i prelievi sono registrati",
     "mode_switch_checklist_accurate": "Date, quantità e prezzi sono corretti",
@@ -1044,8 +1045,8 @@
     "back_to_settings": "Torna alle Impostazioni",
     "back_to_tracker": "Torna al controllo spese",
     "breadcrumb_aria": "Percorso di navigazione",
-    "import_prompt": "Hai un CSV di carta di credito o banca? Importa i movimenti storici per avviare il controllo spese.",
-    "import_csv": "Importa CSV",
+    "import_prompt": "Hai un CSV o Excel di carta di credito o banca? Importa i movimenti storici per avviare il controllo spese.",
+    "import_csv": "Importa da file",
     "section_sources": "Fonti",
     "section_sources_meta": "Quali conti alimentano il controllo spese",
     "section_budgets": "Budget",
@@ -1906,7 +1907,9 @@
       "events_onUpdateError": "Monitorare gli errori di aggiornamento del portafoglio",
       "events_onSyncStart": "Monitorare l’avvio della sincronizzazione del mercato",
       "events_onSyncComplete": "Monitorare il completamento della sincronizzazione del mercato",
-      "network_request": "Inviare richieste di rete mediate"
+      "network_request": "Inviare richieste di rete mediate",
+      "external-links_openExternal": "Aprire pagine nel browser",
+      "external-links_startRedirectFlow": "Aprire una pagina di accesso e riceverne il risultato"
     },
     "categories": {
       "accounts": {
@@ -1988,6 +1991,10 @@
       "network": {
         "name": "Accesso alla rete",
         "description": "Accesso agli host HTTPS esterni dichiarati tramite il broker di rete dell’host"
+      },
+      "external-links": {
+        "name": "Link esterni",
+        "description": "Aprire pagine nel browser e ricevere il risultato di un accesso avviato lì, solo su host di rete approvati"
       }
     }
   },

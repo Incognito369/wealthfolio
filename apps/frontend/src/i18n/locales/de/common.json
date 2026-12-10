@@ -38,6 +38,10 @@
   "addon_loading": "Add-on wird geladen",
   "addon_load_failed": "Add-on-Ansicht konnte nicht geladen werden",
   "addon_start_failed": "Add-on „{{id}}“ konnte nicht gestartet werden",
+  "addon_open_external_title": "Externe Seite öffnen?",
+  "addon_open_external_desc": "Das Add-on <addon/> möchte <destination/> in Ihrem Browser öffnen.",
+  "addon_open_external_confirm": "Öffnen",
+  "addon_redirect_flow_note": "Nach der Anmeldung geht das Ergebnis nur an dieses Add-on zurück.",
   "refresh": "Aktualisieren",
   "export": "Exportieren",
   "import": "Importieren",
@@ -345,9 +349,9 @@
     "portfolioUpdateFailedDescription": "Beim Aktualisieren Ihres Portfolios ist ein Fehler aufgetreten. Versuchen Sie es erneut oder wenden Sie sich an den Support, falls das Problem weiterhin besteht.",
     "databaseRestored": "Datenbank erfolgreich wiederhergestellt",
     "databaseRestoredDescription": "Starten Sie die Anwendung neu, damit alle Daten vollständig aktualisiert werden.",
-    "newAccountsFound": "Neue Konten gefunden",
-    "newAccountsDescription_one": "{{count}} neues Konto muss eingerichtet werden",
-    "newAccountsDescription_other": "{{count}} neue Konten müssen eingerichtet werden",
+    "newAccountsFrom": "Von {{brokers}}",
+    "newAccountsDescription_one": "{{count}} neues Konto zu prüfen",
+    "newAccountsDescription_other": "{{count}} neue Konten zu prüfen",
     "newAccounts_one": "{{count}} neues Konto",
     "newAccounts_other": "{{count}} neue Konten",
     "accountsUpdated_one": "{{count}} Konto aktualisiert",
@@ -709,6 +713,8 @@
     "quoteCurrencyRequired": "Eine Kurswährung ist erforderlich. Wählen Sie das Symbol erneut aus den Suchergebnissen aus.",
     "duplicateActivity": "Eine passende Aktivität ist bereits vorhanden, daher wurde diese nicht gespeichert.",
     "alternativeAssetNotInAccount": "Immobilien, Fahrzeuge, Sammlerstücke, Edelmetalle, Verbindlichkeiten und andere persönliche Vermögenswerte zählen eigenständig zum Nettovermögen und können nicht in einem Konto gehalten werden. Um einen eigenen Vermögenswert in einem Konto zu halten, fügen Sie ihn als Investition hinzu.",
-    "rateLimited": "Zu viele Anfragen. Warten Sie eine Minute und versuchen Sie es erneut."
+    "rateLimited": "Zu viele Anfragen. Warten Sie eine Minute und versuchen Sie es erneut.",
+    "spreadsheetPasswordProtected": "Diese Tabelle ist passwortgeschützt. Speichern Sie eine Kopie ohne Passwort und importieren Sie diese Kopie.",
+    "spreadsheetUnreadable": "Diese Tabelle kann nicht gelesen werden. Speichern Sie sie als Excel-Arbeitsmappe (.xlsx) oder CSV-Datei und versuchen Sie es erneut."
   }
 }

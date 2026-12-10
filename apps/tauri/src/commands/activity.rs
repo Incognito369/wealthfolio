@@ -5,8 +5,9 @@ use log::debug;
 use wealthfolio_core::activities::{
     Activity, ActivityBulkMutationRequest, ActivityBulkMutationResult, ActivityImport,
     ActivitySearchResponse, ActivitySplitEffect, ActivityUpdate, ConvertToTransferRequest,
-    ImportActivitiesResult, ImportAssetCandidate, ImportAssetPreviewItem, ImportMappingData,
-    ImportTemplateData, InternalTransferPairRequest, InternalTransferPairResponse,
+    GenericMapperConfig, ImportActivitiesResult, ImportAssetCandidate, ImportAssetPreviewItem,
+    ImportMappingData, ImportTemplateData, InternalTransferPairRequest,
+    InternalTransferPairResponse, InterpretStatementRequest, InterpretedStatement,
     LinkTransferPairsResult, NewActivity, ParseConfig, ParsedCsvResult, Sort,
     TransferMatchCandidate, TransferMatchCandidateRequest, TransferMatchReview,
     TransferPairLinkRequest,
@@ -451,6 +452,29 @@ pub async fn check_existing_duplicates(
         .map_err(|e| e.to_string())
 }
 
+/// Interprets a statement file with the import template's mapping, or with
+/// the named built-in importer. Reads nothing from the profile and writes
+/// nothing.
+#[tauri::command]
+pub async fn interpret_statement(
+    content: Vec<u8>,
+    parse_config: ParseConfig,
+    mapping: GenericMapperConfig,
+    importer: Option<String>,
+    timezone: Option<String>,
+) -> Result<InterpretedStatement, String> {
+    wealthfolio_core::activities::interpret_statement(
+        &content,
+        InterpretStatementRequest {
+            parse_config,
+            mapping,
+            importer,
+            timezone,
+        },
+    )
+    .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn parse_csv(
     content: Vec<u8>,
@@ -468,6 +492,6 @@ pub async fn parse_csv(
         .parse_csv(&content, &config)
         .map_err(|e| {
             debug!("CSV parse error: {}", e);
-            e.to_string()
+            String::from(e)
         })
 }

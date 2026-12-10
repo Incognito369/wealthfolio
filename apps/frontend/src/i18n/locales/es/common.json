@@ -30,6 +30,10 @@
   "addon_loading": "Cargando complemento",
   "addon_load_failed": "No se pudo cargar la vista del complemento",
   "addon_start_failed": "No se pudo iniciar el complemento «{{id}}»",
+  "addon_open_external_title": "¿Abrir página externa?",
+  "addon_open_external_desc": "El complemento <addon/> quiere abrir <destination/> en tu navegador.",
+  "addon_open_external_confirm": "Abrir",
+  "addon_redirect_flow_note": "Cuando termines de iniciar sesión, el resultado volverá solo a este complemento.",
   "refresh": "Actualizar",
   "export": "Exportar",
   "import": "Importar",
@@ -353,10 +357,10 @@
     "portfolioUpdateFailedDescription": "Se produjo un error al actualizar tu cartera. Inténtalo de nuevo o contacta con soporte si el problema continúa.",
     "databaseRestored": "Base de datos restaurada correctamente",
     "databaseRestoredDescription": "Reinicia la aplicación para que todos los datos se actualicen correctamente.",
-    "newAccountsFound": "Se encontraron cuentas nuevas",
-    "newAccountsDescription_one": "Hay que configurar {{count}} cuenta nueva",
-    "newAccountsDescription_other": "Hay que configurar {{count}} cuentas nuevas",
-    "newAccountsDescription_many": "Hay que configurar {{count}} cuentas nuevas",
+    "newAccountsFrom": "De {{brokers}}",
+    "newAccountsDescription_one": "{{count}} cuenta nueva por revisar",
+    "newAccountsDescription_other": "{{count}} cuentas nuevas por revisar",
+    "newAccountsDescription_many": "{{count}} cuentas nuevas por revisar",
     "newAccounts_one": "{{count}} cuenta nueva",
     "newAccounts_other": "{{count}} cuentas nuevas",
     "newAccounts_many": "{{count}} cuentas nuevas",
@@ -726,6 +730,8 @@
     "quoteCurrencyRequired": "La divisa de cotización es obligatoria. Vuelve a seleccionar el símbolo en los resultados de búsqueda.",
     "duplicateActivity": "Ya existe una actividad idéntica, por lo que esta no se ha guardado.",
     "alternativeAssetNotInAccount": "Las propiedades, vehículos, objetos de colección, metales preciosos, pasivos y otros activos personales cuentan por separado en el patrimonio neto y no pueden mantenerse en una cuenta. Para mantener un activo personalizado en una cuenta, añádelo como inversión.",
-    "rateLimited": "Demasiadas solicitudes. Espera un minuto e inténtalo de nuevo."
+    "rateLimited": "Demasiadas solicitudes. Espera un minuto e inténtalo de nuevo.",
+    "spreadsheetPasswordProtected": "Esta hoja de cálculo está protegida con contraseña. Guarda una copia sin contraseña e importa esa copia.",
+    "spreadsheetUnreadable": "No se puede leer esta hoja de cálculo. Guárdala como libro de Excel (.xlsx) o como archivo CSV e inténtalo de nuevo."
   }
 }

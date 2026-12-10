@@ -30,6 +30,10 @@
   "addon_loading": "Caricamento add-on",
   "addon_load_failed": "Impossibile caricare la vista dell'add-on",
   "addon_start_failed": "Impossibile avviare l'add-on '{{id}}'",
+  "addon_open_external_title": "Aprire una pagina esterna?",
+  "addon_open_external_desc": "L'add-on <addon/> vuole aprire <destination/> nel browser.",
+  "addon_open_external_confirm": "Apri",
+  "addon_redirect_flow_note": "Al termine dell'accesso, il risultato torna solo a questo add-on.",
   "refresh": "Aggiorna",
   "export": "Esporta",
   "import": "Importa",
@@ -353,10 +357,10 @@
     "portfolioUpdateFailedDescription": "Si è verificato un errore durante l'aggiornamento del tuo portafoglio. Riprova o contatta l'assistenza se il problema persiste.",
     "databaseRestored": "Database ripristinato correttamente",
     "databaseRestoredDescription": "Riavvia l'applicazione per assicurarti che tutti i dati vengano aggiornati correttamente.",
-    "newAccountsFound": "Nuovi conti trovati",
-    "newAccountsDescription_one": "{{count}} nuovo conto da configurare",
-    "newAccountsDescription_many": "{{count}} nuovi conti da configurare",
-    "newAccountsDescription_other": "{{count}} nuovi conti da configurare",
+    "newAccountsFrom": "Da {{brokers}}",
+    "newAccountsDescription_one": "{{count}} nuovo conto da controllare",
+    "newAccountsDescription_many": "{{count}} nuovi conti da controllare",
+    "newAccountsDescription_other": "{{count}} nuovi conti da controllare",
     "newAccounts_one": "{{count}} nuovo conto",
     "newAccounts_many": "{{count}} nuovi conti",
     "newAccounts_other": "{{count}} nuovi conti",
@@ -726,6 +730,8 @@
     "quoteCurrencyRequired": "La valuta di quotazione è obbligatoria. Seleziona di nuovo il simbolo dai risultati di ricerca.",
     "duplicateActivity": "Esiste già un'attività corrispondente, quindi questa non è stata salvata.",
     "alternativeAssetNotInAccount": "Immobili, veicoli, oggetti da collezione, metalli preziosi, passività e altri asset personali contano a parte nel patrimonio netto e non possono essere detenuti in un conto. Per detenere un asset personalizzato in un conto, aggiungilo come investimento.",
-    "rateLimited": "Troppe richieste. Attendi un minuto e riprova."
+    "rateLimited": "Troppe richieste. Attendi un minuto e riprova.",
+    "spreadsheetPasswordProtected": "Questo foglio di calcolo è protetto da password. Salvane una copia senza password e importa quella copia.",
+    "spreadsheetUnreadable": "Impossibile leggere questo foglio di calcolo. Salvalo come cartella di lavoro Excel (.xlsx) o come file CSV e riprova."
   }
 }

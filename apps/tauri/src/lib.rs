@@ -5,6 +5,7 @@ mod commands;
 mod context;
 mod data_dir;
 mod database;
+mod deep_links;
 mod domain_events;
 mod events;
 mod listeners;
@@ -251,15 +252,37 @@ pub fn run() {
                 let urls = event.urls();
                 log::debug!("Deep link received (count: {})", urls.len());
                 for url in urls {
-                    if url.as_str().starts_with("wealthfolio://auth/") {
-                        if let Some(profiles) =
-                            deep_link_handle.try_state::<profiles::NativeProfiles>()
-                        {
-                            let _ = profiles
-                                .registry
-                                .auth_flows
-                                .capture_native(profiles::NATIVE_OWNER, url.as_str());
+                    match deep_links::route_deep_link(&url) {
+                        deep_links::DeepLinkRoute::Auth => {
+                            if let Some(profiles) =
+                                deep_link_handle.try_state::<profiles::NativeProfiles>()
+                            {
+                                let _ = profiles
+                                    .registry
+                                    .auth_flows
+                                    .capture_native(profiles::NATIVE_OWNER, url.as_str());
+                            }
                         }
+                        // Addon callbacks carry an authorization code: only the
+                        // main window receives them, never the broadcast below.
+                        deep_links::DeepLinkRoute::Addon => {
+                            if let Some(profiles) =
+                                deep_link_handle.try_state::<profiles::NativeProfiles>()
+                            {
+                                let _ = deep_link_handle.emit_to(
+                                    profiles::NATIVE_OWNER,
+                                    deep_links::ADDON_REDIRECT_EVENT,
+                                    deep_links::addon_redirect_payload(
+                                        &url,
+                                        &profiles.registry.sessions,
+                                        profiles::NATIVE_OWNER,
+                                    ),
+                                );
+                            }
+                            continue;
+                        }
+                        deep_links::DeepLinkRoute::DroppedAddon => continue,
+                        deep_links::DeepLinkRoute::Other => {}
                     }
                     let _ = deep_link_handle.emit("deep-link-received", url.to_string());
                 }
@@ -323,6 +346,7 @@ pub fn run() {
             commands::activity::delete_import_template,
             commands::activity::check_existing_duplicates,
             commands::activity::parse_csv,
+            commands::activity::interpret_statement,
             // Settings commands
             commands::settings::get_settings,
             commands::settings::is_auto_update_check_enabled,
@@ -420,6 +444,7 @@ pub fn run() {
             commands::portfolio::recalculate_portfolio,
             commands::portfolio::calculate_performance_summary,
             commands::portfolio::calculate_performance_history,
+            commands::portfolio::get_realized_sales,
             commands::portfolio::get_performance_summaries,
             commands::portfolio::save_manual_holdings,
             commands::portfolio::import_holdings_csv,

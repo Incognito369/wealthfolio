@@ -311,7 +311,7 @@
     "go_to_account": "Ir a la cuenta"
   },
   "page": {
-    "import_from_csv": "Importar desde CSV",
+    "import_from_csv": "Importar desde archivo",
     "transfer_holdings": "Transferir posiciones",
     "add_personal_asset": "Añadir activo personal",
     "connect_account": "Conectar cuenta",
@@ -909,7 +909,7 @@
     "loading": "Cargando...",
     "no_activities": "No hay actividades",
     "no_activities_filtered": "Ninguna actividad coincide con tus filtros.",
-    "no_activities_desc": "Añade tu primera actividad para empezar.",
+    "no_activities_desc": "Añade tu primera actividad o importa actividades desde un archivo CSV o Excel.",
     "clear_filters": "Borrar filtros",
     "ratio": "Ratio",
     "premium": "Prima",
@@ -943,7 +943,8 @@
       "reviewActivities": "Revisar actividades",
       "reviewTransactions": "Revisar transacciones",
       "reviewHoldings": "Revisar posiciones",
-      "import": "Importar"
+      "import": "Importar",
+      "assignAccounts": "Asignar cuentas"
     },
     "page": {
       "titleActivities": "Importar actividades",
@@ -973,11 +974,11 @@
       "selectAccount": "Seleccionar cuenta",
       "selectAccountHelp": "Elige la cuenta predeterminada para las actividades importadas. Si tu CSV incluye una columna de cuenta con ids de cuenta válidos, estos tendrán prioridad para cada fila.",
       "noAccountSelected": "Ninguna cuenta seleccionada",
-      "uploadCsv": "Subir archivo CSV",
+      "uploadCsv": "Subir archivo",
       "uploadCsvHelp": "Después de subir el archivo, revisa la configuración de análisis a continuación: asegúrate de que el delimitador, el formato de fecha y las filas que se omiten coincidan con tu archivo.",
       "selectFormat": "Seleccionar formato",
       "optional": "opcional",
-      "csvPreview": "Vista previa del CSV",
+      "csvPreview": "Vista previa del archivo",
       "rows_one": "{{count}} fila",
       "rows_other": "{{count}} filas",
       "rows_many": "{{count}} filas",
@@ -987,10 +988,16 @@
       "processingFile": "Procesando archivo...",
       "clickToUpload": "Haz clic para subir",
       "orDrop": "o suelta",
-      "csvOnly": "Solo CSV",
+      "csvOrExcel": "CSV o Excel (.xlsx)",
       "removeFile": "Eliminar archivo",
-      "failedToParse": "No se pudo analizar el archivo CSV",
-      "failedToReparse": "No se pudo volver a analizar el CSV"
+      "failedToParse": "No se pudo leer el archivo",
+      "failedToReparse": "No se pudo volver a leer el archivo",
+      "uploadStatementHelp": "Los archivos CSV y Excel se asignan columna por columna, así que revisa la configuración de análisis de abajo después de subirlos. Los extractos OFX y QFX de cuentas bancarias y tarjetas de crédito se leen tal cual.",
+      "csvExcelOrOfx": "CSV, Excel (.xlsx), OFX o QFX",
+      "statementPreview": "Vista previa del extracto",
+      "ofxDetected": "Extracto OFX",
+      "ofxDetectedHelp": "Los campos del extracto se leen tal cual, así que no hay columnas que asignar. A continuación, elige la cuenta para cada cuenta del archivo.",
+      "statementNotForHoldings": "Los extractos OFX solo se pueden importar en cuentas que registran transacciones."
     },
     "parseSettings": {
       "title": "Configuración de análisis",
@@ -1058,6 +1065,16 @@
       "failedToApply": "No se pudo aplicar la plantilla de importación.",
       "failedToSave": "No se pudo guardar la plantilla de importación.",
       "failedToDelete": "No se pudo eliminar la plantilla de importación."
+    },
+    "importer": {
+      "mismatchTitle": "Este archivo no es una exportación de {{name}}",
+      "mismatchDescription": "El formato elegido solo lee esa exportación. Elige otro formato o vuelve a subir la exportación.",
+      "offerTitle": "Parece una exportación de {{name}}",
+      "offerDescription": "El importador integrado interpreta por ti los tipos, las transferencias, los desdoblamientos y las conversiones de divisas.",
+      "offerAction": "Usar el importador de {{name}}",
+      "readByTitle": "Leído por el importador de {{name}}",
+      "readByDescription": "El importador convierte cada fila en una actividad, con su tipo, importe y fecha. Elige una cuenta para cada cuenta del archivo; podrás revisar cada fila en la revisión.",
+      "accountsTitle": "Cuentas del archivo"
     },
     "mapping": {
       "fields": "Campos",
@@ -1558,6 +1575,14 @@
       "transfer": "Adelanto de efectivo / Transferencia de saldo",
       "refund": "Devolución",
       "interest": "Intereses"
+    },
+    "statementAccounts": {
+      "title": "Cuentas de este extracto",
+      "statementAccount": "Cuenta en el extracto",
+      "importInto": "Importar en",
+      "transactions_one": "{{count}} transacción",
+      "transactions_many": "{{count}} transacciones",
+      "transactions_other": "{{count}} transacciones"
     }
   },
   "validation": {
@@ -1597,7 +1622,8 @@
     "fx_non_negative": "El tipo de cambio no puede ser negativo",
     "transfer_pair": "Una transferencia necesita ambas partes, en dos divisas si comparten cuenta",
     "more": " (+{{remaining}} más)",
-    "amount_is_required_for_deposit_withdrawal_activities": "Introduce un importe."
+    "amount_is_required_for_deposit_withdrawal_activities": "Introduce un importe.",
+    "statement_correction": "Este registro corrige o elimina una transacción anterior del extracto, y las correcciones no se aplican. Omite esta fila y luego edita o elimina la transacción anterior a mano."
   },
   "validationFields": {
     "external": "Transferencia externa",

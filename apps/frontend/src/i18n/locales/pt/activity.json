@@ -311,7 +311,7 @@
     "go_to_account": "Ir para a conta"
   },
   "page": {
-    "import_from_csv": "Importar do CSV",
+    "import_from_csv": "Importar de arquivo",
     "transfer_holdings": "Transferir posições",
     "add_personal_asset": "Adicionar ativo pessoal",
     "connect_account": "Conectar conta",
@@ -909,7 +909,7 @@
     "loading": "Carregando...",
     "no_activities": "Nenhuma atividade",
     "no_activities_filtered": "Nenhuma atividade corresponde aos seus filtros.",
-    "no_activities_desc": "Adicione sua primeira atividade para começar.",
+    "no_activities_desc": "Adicione sua primeira atividade ou importe atividades de um arquivo CSV ou Excel.",
     "clear_filters": "Limpar filtros",
     "ratio": "Razão",
     "premium": "Prêmio",
@@ -943,7 +943,8 @@
       "reviewActivities": "Revisar atividades",
       "reviewTransactions": "Revisar transações",
       "reviewHoldings": "Revisar posições",
-      "import": "Importar"
+      "import": "Importar",
+      "assignAccounts": "Atribuir contas"
     },
     "page": {
       "titleActivities": "Importar atividades",
@@ -973,11 +974,11 @@
       "selectAccount": "Selecionar conta",
       "selectAccountHelp": "Escolha a conta padrão para as atividades importadas. Se seu CSV incluir uma coluna de conta com IDs de conta válidos, eles terão prioridade para cada linha.",
       "noAccountSelected": "Nenhuma conta selecionada",
-      "uploadCsv": "Enviar arquivo CSV",
+      "uploadCsv": "Enviar arquivo",
       "uploadCsvHelp": "Após enviar o arquivo, revise as configurações de análise abaixo: certifique-se de que o delimitador, o formato de data e as linhas ignoradas correspondam ao seu arquivo.",
       "selectFormat": "Selecionar formato",
       "optional": "opcional",
-      "csvPreview": "Pré-visualização do CSV",
+      "csvPreview": "Pré-visualização do arquivo",
       "rows_one": "{{count}} linha",
       "rows_other": "{{count}} linhas",
       "rows_many": "{{count}} linhas",
@@ -987,10 +988,16 @@
       "processingFile": "Processando arquivo...",
       "clickToUpload": "Clique para enviar",
       "orDrop": "ou solte",
-      "csvOnly": "Somente CSV",
+      "csvOrExcel": "CSV ou Excel (.xlsx)",
       "removeFile": "Remover arquivo",
-      "failedToParse": "Não foi possível analisar o arquivo CSV",
-      "failedToReparse": "Não foi possível reanalisar o CSV"
+      "failedToParse": "Não foi possível ler o arquivo",
+      "failedToReparse": "Não foi possível reler o arquivo",
+      "uploadStatementHelp": "Arquivos CSV e Excel são mapeados coluna por coluna, então confira as configurações de análise abaixo depois de enviar. Extratos OFX e QFX de contas bancárias e cartões de crédito são lidos como estão.",
+      "csvExcelOrOfx": "CSV, Excel (.xlsx), OFX ou QFX",
+      "statementPreview": "Prévia do extrato",
+      "ofxDetected": "Extrato OFX",
+      "ofxDetectedHelp": "Os campos do extrato são lidos como estão, então não há colunas para mapear. Em seguida, escolha a conta para cada conta do arquivo.",
+      "statementNotForHoldings": "Extratos OFX só podem ser importados em contas que registram transações."
     },
     "parseSettings": {
       "title": "Configurações de análise",
@@ -1058,6 +1065,16 @@
       "failedToApply": "Não foi possível aplicar o modelo de importação.",
       "failedToSave": "Não foi possível salvar o modelo de importação.",
       "failedToDelete": "Não foi possível excluir o modelo de importação."
+    },
+    "importer": {
+      "mismatchTitle": "Este arquivo não é uma exportação do {{name}}",
+      "mismatchDescription": "O formato escolhido lê apenas essa exportação. Escolha outro formato ou envie a exportação novamente.",
+      "offerTitle": "Parece uma exportação do {{name}}",
+      "offerDescription": "O importador integrado interpreta para você tipos, transferências, desdobramentos e conversões de moeda.",
+      "offerAction": "Usar o importador do {{name}}",
+      "readByTitle": "Lido pelo importador do {{name}}",
+      "readByDescription": "O importador transforma cada linha em uma atividade, com tipo, valor e data. Escolha uma conta para cada conta do arquivo; você pode conferir cada linha na revisão.",
+      "accountsTitle": "Contas no arquivo"
     },
     "mapping": {
       "fields": "Campos",
@@ -1558,6 +1575,14 @@
       "transfer": "Saque / Transferência de saldo",
       "refund": "Estorno",
       "interest": "Juros"
+    },
+    "statementAccounts": {
+      "title": "Contas neste extrato",
+      "statementAccount": "Conta no extrato",
+      "importInto": "Importar para",
+      "transactions_one": "{{count}} transação",
+      "transactions_many": "{{count}} transações",
+      "transactions_other": "{{count}} transações"
     }
   },
   "validation": {
@@ -1597,7 +1622,8 @@
     "fx_non_negative": "A taxa de câmbio não pode ser negativa",
     "transfer_pair": "Uma transferência requer os dois lados, em duas moedas se compartilharem a conta",
     "more": " (+{{remaining}} mais)",
-    "amount_is_required_for_deposit_withdrawal_activities": "Insira um valor."
+    "amount_is_required_for_deposit_withdrawal_activities": "Insira um valor.",
+    "statement_correction": "Este registro corrige ou exclui uma transação anterior do extrato, e as correções não são aplicadas. Ignore esta linha e depois edite ou exclua a transação anterior manualmente."
   },
   "validationFields": {
     "external": "Transferência externa",

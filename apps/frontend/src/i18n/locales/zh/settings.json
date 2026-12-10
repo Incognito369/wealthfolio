@@ -82,6 +82,7 @@
   "accounts_operations_edit": "编辑",
   "accounts_delete_title": "确定要删除此账户及相关活动吗？",
   "accounts_delete_description": "此操作无法撤销。",
+  "accounts_broker_delete_description": "券商同步会按券商提供的历史记录重新添加此账户。如需彻底移除，请在 Connect 中将其排除同步。",
   "accounts_form_update_title": "更新账户",
   "accounts_form_add_title": "添加账户",
   "accounts_form_update_description": "更新账户信息",
@@ -563,7 +564,7 @@
     "form_archive_label": "归档此账户",
     "form_archive_hint": "——从投资组合中移除，可稍后恢复",
     "mode_switch_title": "切换到交易模式",
-    "mode_switch_description": "您的账户价值和表现历史将完全根据交易重新构建。现有的持仓快照将被删除。",
+    "mode_switch_description": "您的账户价值和表现历史将完全根据交易重新构建。现有的持仓快照会保留，但在账户按交易跟踪期间不会使用；切换回持仓模式后会再次使用。",
     "mode_switch_checklist_title": "请确保您的交易记录完整",
     "mode_switch_checklist_recorded": "所有买入、卖出、存入和取出均已记录",
     "mode_switch_checklist_accurate": "日期、数量和价格均准确无误",
@@ -1005,8 +1006,8 @@
     "back_to_settings": "返回设置",
     "back_to_tracker": "返回支出跟踪器",
     "breadcrumb_aria": "面包屑导航",
-    "import_prompt": "有信用卡或银行的 CSV 吗？导入历史活动以初始化跟踪器。",
-    "import_csv": "导入 CSV",
+    "import_prompt": "有信用卡或银行的 CSV 或 Excel 文件吗？导入历史活动以初始化跟踪器。",
+    "import_csv": "从文件导入",
     "section_sources": "来源",
     "section_sources_meta": "哪些账户提供数据给跟踪器",
     "section_budgets": "预算",
@@ -1827,7 +1828,9 @@
       "events_onUpdateError": "监测投资组合更新错误",
       "events_onSyncStart": "监测行情同步开始",
       "events_onSyncComplete": "监测行情同步完成",
-      "network_request": "发送代理网络请求"
+      "network_request": "发送代理网络请求",
+      "external-links_openExternal": "在浏览器中打开页面",
+      "external-links_startRedirectFlow": "打开登录页面并接收结果"
     },
     "categories": {
       "accounts": {
@@ -1909,6 +1912,10 @@
       "network": {
         "name": "网络访问",
         "description": "通过主机网络代理访问已声明的外部 HTTPS 主机"
+      },
+      "external-links": {
+        "name": "外部链接",
+        "description": "在浏览器中打开页面并接收在其中开始的登录结果，仅限已批准的网络主机"
       }
     }
   },

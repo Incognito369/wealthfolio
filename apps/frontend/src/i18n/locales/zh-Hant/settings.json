@@ -82,6 +82,7 @@
   "accounts_operations_edit": "編輯",
   "accounts_delete_title": "確定要刪除此帳戶與相關交易紀錄嗎？",
   "accounts_delete_description": "此操作無法復原。",
+  "accounts_broker_delete_description": "券商同步會依券商提供的歷史記錄重新加入此帳戶。如需徹底移除，請在 Connect 中將其排除同步。",
   "accounts_form_update_title": "更新帳戶",
   "accounts_form_add_title": "新增帳戶",
   "accounts_form_update_description": "更新帳戶資訊",
@@ -563,7 +564,7 @@
     "form_archive_label": "封存此帳戶",
     "form_archive_hint": "從投資組合中移除，之後仍可還原",
     "mode_switch_title": "切換到交易模式",
-    "mode_switch_description": "帳戶價值與績效歷史將完全根據交易重新建置，現有的持有部位快照會被刪除。",
+    "mode_switch_description": "帳戶價值與績效歷史將完全根據交易重新建置，現有的持有部位快照會保留，但在帳戶按交易追蹤期間不會使用；切換回持有部位模式後會再次使用。",
     "mode_switch_checklist_title": "請確認交易紀錄完整",
     "mode_switch_checklist_recorded": "所有買入、賣出、存入與提領都已記錄",
     "mode_switch_checklist_accurate": "日期、數量與價格都正確無誤",
@@ -1017,8 +1018,8 @@
     "back_to_settings": "回到設定",
     "back_to_tracker": "回到支出追蹤器",
     "breadcrumb_aria": "麵包屑導覽",
-    "import_prompt": "手上有信用卡或銀行的 CSV 嗎？匯入歷史交易紀錄，開始使用追蹤器。",
-    "import_csv": "匯入 CSV",
+    "import_prompt": "手上有信用卡或銀行的 CSV 或 Excel 檔案嗎？匯入歷史交易紀錄，開始使用追蹤器。",
+    "import_csv": "從檔案匯入",
     "section_sources": "來源",
     "section_sources_meta": "哪些帳戶提供資料給追蹤器",
     "section_budgets": "預算",
@@ -1854,7 +1855,9 @@
       "events_onUpdateError": "監測投資組合更新錯誤",
       "events_onSyncStart": "監測行情同步開始",
       "events_onSyncComplete": "監測行情同步完成",
-      "network_request": "傳送代理網路請求"
+      "network_request": "傳送代理網路請求",
+      "external-links_openExternal": "在瀏覽器中開啟頁面",
+      "external-links_startRedirectFlow": "開啟登入頁面並接收結果"
     },
     "categories": {
       "accounts": {
@@ -1936,6 +1939,10 @@
       "network": {
         "name": "網路存取",
         "description": "透過主機網路代理存取已宣告的外部 HTTPS 主機"
+      },
+      "external-links": {
+        "name": "外部連結",
+        "description": "在瀏覽器中開啟頁面並接收在其中開始的登入結果，僅限已核准的網路主機"
       }
     }
   },

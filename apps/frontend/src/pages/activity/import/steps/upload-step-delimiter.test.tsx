@@ -133,7 +133,7 @@ describe("UploadStep file picker", () => {
 
     const incompatible = new File(["not CSV"], "statement.pdf", { type: "application/pdf" });
     fireEvent.change(input, { target: { files: [incompatible] } });
-    expect(toast.error).toHaveBeenCalledWith("CSV only");
+    expect(toast.error).toHaveBeenCalledWith("CSV, Excel (.xlsx), OFX or QFX");
     expect(parseCsv).not.toHaveBeenCalled();
 
     const csv = new File([commaFile()], "statement.CSV", { type: "application/octet-stream" });
@@ -142,14 +142,137 @@ describe("UploadStep file picker", () => {
     expect(parseCsv).toHaveBeenCalledWith(csv, expect.anything());
   });
 
+  it("passes an Excel workbook with a generic MIME type to the parser on Android", async () => {
+    Object.assign(platform, { isMobile: true, isAndroid: true, isTauri: true });
+    const { input } = renderUploadStep();
+
+    const workbook = new File(["PK"], "statement.XLSX", { type: "application/octet-stream" });
+    fireEvent.change(input, { target: { files: [workbook] } });
+    expect(toast.error).not.toHaveBeenCalled();
+    await waitFor(() => expect(parseCsv).toHaveBeenCalledWith(workbook, expect.anything()));
+  });
+
+  it("previews a workbook reported as Excel without an .xlsx name in the Android app", async () => {
+    Object.assign(platform, { isMobile: true, isAndroid: true, isTauri: true });
+    const { input } = renderUploadStep();
+    const workbook = new File([commaFile()], "statement", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    fireEvent.change(input, { target: { files: [workbook] } });
+    await screen.findByText("2 rows");
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(parseCsv).toHaveBeenCalledWith(workbook, expect.anything());
+    // Its bytes aren't text, so only the parsed rows are offered.
+    expect(screen.queryByRole("tab", { name: "Raw File" })).toBeNull();
+  });
+
+  it.each([
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.ms-excel",
+  ])("keeps the Raw File tab for a .CSV reported as %s in the Android app", async (type) => {
+    Object.assign(platform, { isMobile: true, isAndroid: true, isTauri: true });
+    const { input } = renderUploadStep();
+    const csv = new File([commaFile()], "statement.CSV", { type });
+    fireEvent.change(input, { target: { files: [csv] } });
+    await screen.findByText("2 rows");
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(parseCsv).toHaveBeenCalledWith(csv, expect.anything());
+    expect(screen.getByRole("tab", { name: "Raw File" })).toBeInTheDocument();
+  });
+
   it.each([
     { name: "Android browser", isMobile: true, isAndroid: true, isTauri: false },
     { name: "iOS app", isMobile: true, isAndroid: false, isTauri: true },
     { name: "desktop app", isMobile: false, isAndroid: false, isTauri: true },
-  ])("keeps the CSV picker filter in the $name", (runtime) => {
+  ])("keeps the CSV, Excel and OFX picker filter in the $name", (runtime) => {
     Object.assign(platform, runtime);
     const { input } = renderUploadStep();
-    expect(input).toHaveAttribute("accept", ".csv,text/csv");
+    expect(input).toHaveAttribute(
+      "accept",
+      ".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.ofx,.qfx,application/x-ofx,application/ofx,application/vnd.intu.qfx,application/x-qfx",
+    );
+  });
+
+  it.each([
+    { name: "statement.QFX", type: "application/octet-stream" },
+    { name: "statement", type: "application/x-ofx" },
+    { name: "download", type: "application/vnd.intu.qfx" },
+  ])("takes an OFX statement named $name of type $type on Android", async (picked) => {
+    Object.assign(platform, { isMobile: true, isAndroid: true, isTauri: true });
+    const { input } = renderUploadStep();
+    const ofx = new File(["OFXHEADER:100"], picked.name, { type: picked.type });
+    fireEvent.change(input, { target: { files: [ofx] } });
+    await waitFor(() => expect(parseCsv).toHaveBeenCalledWith(ofx, expect.anything()));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("says why a file can't be imported", async () => {
+    vi.mocked(parseCsv).mockRejectedValue(
+      new Error("This OFX file contains an investment statement."),
+    );
+    const { drop } = renderUploadStep();
+    drop(new File(["OFXHEADER:100"], "brokerage.ofx"));
+    expect(
+      await screen.findByText("This OFX file contains an investment statement."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows an OFX statement without templates or parse settings", async () => {
+    vi.mocked(parseCsv).mockImplementation(async (_file, config) => ({
+      headers: ["ACCTID", "DTPOSTED", "TRNAMT"],
+      rows: [["000123456789", "20260105", "2500.00"]],
+      detectedConfig: config,
+      errors: [],
+      rowCount: 1,
+      format: "ofx",
+    }));
+    const { drop } = renderUploadStep();
+    expect(screen.getByText("Select Format")).toBeInTheDocument();
+    drop(new File(["OFXHEADER:100"], "statement.ofx"));
+    await screen.findByText("OFX statement");
+    expect(screen.queryByText("Select Format")).not.toBeInTheDocument();
+    expect(screen.getByText("Statement Preview")).toBeInTheDocument();
+  });
+
+  it("keeps an OFX statement when a template's parse replaces the upload's", async () => {
+    const ofxResult = (config: ParseConfig) => ({
+      headers: ["ACCTID", "DTPOSTED", "TRNAMT"],
+      rows: [["000123456789", "20260105", "2500.00"]],
+      detectedConfig: config,
+      errors: [],
+      rowCount: 1,
+      format: "ofx" as const,
+    });
+    // The account's linked template loads only after the file is dropped.
+    let loadTemplates: (templates: ImportTemplateData[]) => void = () => undefined;
+    vi.mocked(listImportTemplates).mockReturnValue(
+      new Promise((resolve) => {
+        loadTemplates = resolve;
+      }),
+    );
+    vi.mocked(getAccountImportMapping).mockResolvedValue(savedMapping("linked-template"));
+    // The upload's own parse is still running when the template parses again.
+    let finishUpload: () => void = () => undefined;
+    vi.mocked(parseCsv)
+      .mockImplementationOnce(
+        (_file, config) =>
+          new Promise((resolve) => {
+            finishUpload = () => resolve(ofxResult(config));
+          }),
+      )
+      .mockImplementation(async (_file, config) => ofxResult(config));
+
+    const { drop } = renderUploadStep();
+    drop(new File(["OFXHEADER:100"], "statement.ofx"));
+    await waitFor(() => expect(parseCsv).toHaveBeenCalledTimes(1));
+    loadTemplates([
+      { ...createDefaultActivityTemplate(), id: "linked-template", name: "Bank", scope: "USER" },
+    ]);
+    await waitFor(() => expect(parseCsv).toHaveBeenCalledTimes(2));
+    finishUpload();
+
+    expect(await screen.findByText("OFX statement")).toBeInTheDocument();
+    expect(screen.queryByText("Select Format")).not.toBeInTheDocument();
   });
 
   it("previews a dropped tab-separated file, whatever its name", async () => {

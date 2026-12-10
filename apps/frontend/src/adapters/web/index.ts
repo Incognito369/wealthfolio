@@ -126,7 +126,7 @@ export {
   reviewActivitiesSplitEffects,
   reviewInternalTransferPairSplitEffects,
 } from "../shared/activities";
-export { parseCsv } from "./activities";
+export { interpretStatement, parseCsv } from "./activities";
 
 // Goal Commands
 export {
@@ -201,6 +201,7 @@ export {
   getCurrentValuation,
   getLatestValuations,
   getPortfolioAllocations,
+  getRealizedSales,
   getSnapshotByDate,
   getSnapshots,
   importHoldingsCsv,
@@ -448,6 +449,7 @@ export {
   listenBrokerSyncStart,
   listenDatabaseRestored,
   listenDeepLink,
+  listenAddonRedirect,
   listenDeviceSyncRestore,
   getCurrentDeepLinks,
   listenFileDrop,

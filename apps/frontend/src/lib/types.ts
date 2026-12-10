@@ -658,6 +658,100 @@ export interface ParsedCsvResult {
   errors: ParseError[];
   /** Total number of data rows (excluding headers and skipped rows) */
   rowCount: number;
+  /** Built-in importers (by id) that recognize the file. */
+  detectedImporters?: string[];
+  /**
+   * Set when the file is a typed statement rather than a CSV; the headers and
+   * rows are then a read-only view of its records.
+   */
+  format?: StatementFormat;
+}
+
+/** Typed statement formats the parse call can report. */
+export type StatementFormat = "ofx";
+
+/** A template's mapping as the statement interpreter reads it. */
+export interface StatementMapping {
+  fieldMappings: Record<string, string | string[] | undefined>;
+  activityMappings: Record<string, string[] | undefined>;
+  symbolMappings: Record<string, string | undefined>;
+  symbolMappingMeta?: Record<
+    string,
+    | {
+        exchangeMic?: string;
+        symbolName?: string;
+        quoteCcy?: string;
+        instrumentType?: string;
+        quoteMode?: string;
+        providerId?: string;
+        providerSymbol?: string;
+      }
+    | undefined
+  >;
+  /** Rows the user left out in the mapping step. */
+  skippedRowIndexes?: readonly number[];
+  /** Transaction-only profiles leave the asset columns unread. */
+  ignoreAssetFields?: boolean;
+}
+
+/** How to read a statement file; the file itself is sent alongside. */
+export interface InterpretStatementRequest {
+  parseConfig: ParseConfig;
+  mapping: StatementMapping;
+  /** The user's IANA timezone; dates without a zone are placed in it. */
+  timezone?: string;
+  /** A built-in importer to read the file with, instead of the mapping. */
+  importer?: string;
+}
+
+/** One row as the statement interpreter read it. Numbers are decimal strings. */
+export interface InterpretedActivity {
+  sourceRow: number;
+  lineNumber: number | null;
+  /** An ISO 8601 UTC instant, or the date cell as written when unread. */
+  date: string;
+  activityType: string | null;
+  subtype: string | null;
+  symbol: string | null;
+  symbolName: string | null;
+  isin: string | null;
+  instrumentType: string | null;
+  exchangeMic: string | null;
+  quoteCcy: string | null;
+  quoteMode: string | null;
+  providerId: string | null;
+  providerSymbol: string | null;
+  quantity: string | null;
+  unitPrice: string | null;
+  amount: string | null;
+  fee: string | null;
+  tax: string | null;
+  fxRate: string | null;
+  /** The row's currency; null when the file gives none. */
+  currency: string | null;
+  /** The statement's account reference, as written. */
+  accountId: string | null;
+  comment: string | null;
+  isExternal: boolean | null;
+  /** The file's own id for the row, scoped to its account; null when it has none. */
+  sourceRecordId: string | null;
+}
+
+export type StatementDiagnostic =
+  | {
+      kind: "skipped";
+      sourceRow: number;
+      reason: "mappedToSkip" | "skippedByUser" | "cancelsOut" | "combinedIntoSplit" | "pending";
+    }
+  | { kind: "unknownType"; sourceRow: number; raw: string }
+  | { kind: "unsupportedInput" }
+  | { kind: "invalidNumber"; sourceRow: number; field: string }
+  /** A record that corrects or deletes an earlier one; it is not applied. */
+  | { kind: "correction"; sourceRow: number; action: string; correctedId: string };
+
+export interface InterpretedStatement {
+  activities: InterpretedActivity[];
+  diagnostics: StatementDiagnostic[];
 }
 
 export interface SymbolSearchResult {
@@ -1612,6 +1706,40 @@ export interface PerformanceSummaryScope {
 }
 
 export type PerformanceSummaryMap = Record<string, PerformanceResult>;
+
+export type RealizedSaleKind =
+  | "SELL"
+  | "BUY"
+  | "TRANSFER_IN"
+  | "OPTION_EXPIRY"
+  | "RETURN_OF_CAPITAL";
+
+/** One activity that closed lots, with the slices it closed added up. */
+export interface RealizedSale {
+  activityId: string;
+  accountId: string;
+  assetId: string;
+  symbol?: string | null;
+  assetName?: string | null;
+  kind: RealizedSaleKind;
+  date: string;
+  quantity: number;
+  /** In the scope's base currency; null when a slice has no known base amount. */
+  costBasis?: number | null;
+  proceeds?: number | null;
+  realizedGain?: number | null;
+  costBasisMethod: string;
+}
+
+export interface RealizedSales {
+  currency: string;
+  /** Newest first. */
+  sales: RealizedSale[];
+  /** Accounts in the scope whose lots come from holdings snapshots, not activities. */
+  holdingsAccountCount: number;
+  /** Accounts whose sales may be missing or out of date, as Holdings reports them. */
+  incompleteAccounts: IncompleteHoldingsAccount[];
+}
 
 export interface NewAsset {
   id?: string;

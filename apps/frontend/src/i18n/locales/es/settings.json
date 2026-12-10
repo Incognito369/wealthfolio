@@ -82,6 +82,7 @@
   "accounts_operations_edit": "Editar",
   "accounts_delete_title": "¿Seguro que quieres eliminar esta cuenta y las actividades relacionadas?",
   "accounts_delete_description": "Esta acción no se puede deshacer.",
+  "accounts_broker_delete_description": "La sincronización con el bróker volverá a añadir esta cuenta con el historial que proporcione tu bróker. Para eliminarla definitivamente, exclúyela de la sincronización en Connect.",
   "accounts_form_update_title": "Actualizar cuenta",
   "accounts_form_add_title": "Añadir cuenta",
   "accounts_form_update_description": "Actualizar la información de la cuenta",
@@ -566,7 +567,7 @@
     "form_archive_label": "Archivar esta cuenta",
     "form_archive_hint": "— se elimina de la cartera, se puede restaurar después",
     "mode_switch_title": "Cambiar al modo Transacciones",
-    "mode_switch_description": "El valor de tu cuenta y el historial de rendimiento se reconstruirán por completo a partir de las transacciones. Las instantáneas de posiciones existentes se eliminarán.",
+    "mode_switch_description": "El valor de tu cuenta y el historial de rendimiento se reconstruirán por completo a partir de las transacciones. Las instantáneas de posiciones existentes se conservan, pero no se usan mientras la cuenta siga transacciones; al volver a Posiciones se usan de nuevo.",
     "mode_switch_checklist_title": "Asegúrate de que tus transacciones estén completas",
     "mode_switch_checklist_recorded": "Todas las compras, ventas, depósitos y retiradas están registradas",
     "mode_switch_checklist_accurate": "Las fechas, cantidades y precios son correctos",
@@ -1044,8 +1045,8 @@
     "back_to_settings": "Volver a Ajustes",
     "back_to_tracker": "Volver al control de gastos",
     "breadcrumb_aria": "Ruta de navegación",
-    "import_prompt": "¿Tienes un CSV de tarjeta de crédito o banco? Importa actividades históricas para nutrir el control.",
-    "import_csv": "Importar CSV",
+    "import_prompt": "¿Tienes un CSV o Excel de tarjeta de crédito o banco? Importa actividades históricas para nutrir el control.",
+    "import_csv": "Importar desde archivo",
     "section_sources": "Fuentes",
     "section_sources_meta": "Qué cuentas alimentan el control",
     "section_budgets": "Presupuestos",
@@ -1906,7 +1907,9 @@
       "events_onUpdateError": "Supervisar errores de actualización de la cartera",
       "events_onSyncStart": "Supervisar el inicio de la sincronización de mercado",
       "events_onSyncComplete": "Supervisar la finalización de la sincronización de mercado",
-      "network_request": "Enviar solicitudes de red intermediadas"
+      "network_request": "Enviar solicitudes de red intermediadas",
+      "external-links_openExternal": "Abrir páginas en su navegador",
+      "external-links_startRedirectFlow": "Abrir una página de inicio de sesión y recibir su resultado"
     },
     "categories": {
       "accounts": {
@@ -1988,6 +1991,10 @@
       "network": {
         "name": "Acceso a la red",
         "description": "Acceso a servidores HTTPS externos declarados a través del intermediario de red de la aplicación anfitriona"
+      },
+      "external-links": {
+        "name": "Enlaces externos",
+        "description": "Abrir páginas en su navegador y recibir el resultado de un inicio de sesión iniciado allí, solo en servidores de red aprobados"
       }
     }
   },

@@ -289,14 +289,16 @@ impl<P: SyncProgressReporter> SyncOrchestrator<P> {
             .await?;
 
         // Build the accounts_needing_setup list - sync-enabled accounts with trackingMode=NOT_SET
-        // This ensures the "review" toast appears on every sync until user configures all accounts
-        let accounts_needing_setup: Vec<NewAccountInfo> = self
+        // This ensures the "review" toast appears on every sync until user configures all accounts.
+        // Archived accounts are left out: the review page does not list them.
+        let mut accounts_needing_setup: Vec<NewAccountInfo> = self
             .sync_service
             .get_synced_accounts()
             .map_err(|e| format!("Failed to get synced accounts: {}", e))?
             .into_iter()
             .filter(|acc| {
                 acc.tracking_mode == TrackingMode::NotSet
+                    && !acc.is_archived
                     && acc
                         .provider_account_id
                         .as_ref()
@@ -310,6 +312,17 @@ impl<P: SyncProgressReporter> SyncOrchestrator<P> {
                 institution_name: acc.platform_id.clone(),
             })
             .collect();
+
+        // Accounts this run created are announced once; they already have a tracking mode
+        // and stay listed on the Connect page until the user reviews them.
+        for created in &accounts_result.new_accounts_info {
+            if !accounts_needing_setup
+                .iter()
+                .any(|acc| acc.local_account_id == created.local_account_id)
+            {
+                accounts_needing_setup.push(created.clone());
+            }
+        }
 
         let new_accounts: Option<Vec<NewAccountInfo>> = if accounts_needing_setup.is_empty() {
             None
@@ -579,6 +592,7 @@ mod tests {
         activity_state: Option<BrokerSyncState>,
         upsert_result: (usize, usize, Vec<String>, usize),
         holdings_result: (HoldingsDiff, usize, Vec<String>),
+        created_accounts: Vec<NewAccountInfo>,
         calls: Mutex<MockSyncServiceCalls>,
     }
 
@@ -614,7 +628,7 @@ mod tests {
                 updated: 0,
                 skipped: 0,
                 created_accounts: Vec::new(),
-                new_accounts_info: Vec::new(),
+                new_accounts_info: self.created_accounts.clone(),
             })
         }
 
@@ -817,6 +831,69 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn sync_reports_accounts_created_by_this_run_for_review() {
+        let service = Arc::new(MockSyncService {
+            created_accounts: vec![NewAccountInfo {
+                local_account_id: "local-card".into(),
+                provider_account_id: "broker-card".into(),
+                default_name: "Credit card".into(),
+                currency: "USD".into(),
+                institution_name: Some("Citi".into()),
+            }],
+            ..Default::default()
+        });
+        let api = MockBrokerApiClient::default();
+
+        let first = orchestrator(service).sync_all(&api).await.unwrap();
+        let reported = first.new_accounts.expect("created account is reported");
+        assert_eq!(reported.len(), 1);
+        assert_eq!(reported[0].local_account_id, "local-card");
+
+        // A later run creates nothing, so an account that already has a tracking
+        // mode is not announced again.
+        let later = orchestrator(Arc::new(MockSyncService::default()))
+            .sync_all(&api)
+            .await
+            .unwrap();
+        assert!(later.new_accounts.is_none());
+    }
+
+    #[tokio::test]
+    async fn sync_announces_accounts_without_a_tracking_mode_unless_archived() {
+        let service = Arc::new(MockSyncService {
+            accounts: vec![
+                synced_account("local-open", "broker-open", TrackingMode::NotSet),
+                Account {
+                    is_archived: true,
+                    ..synced_account("local-archived", "broker-archived", TrackingMode::NotSet)
+                },
+            ],
+            ..Default::default()
+        });
+        let api = MockBrokerApiClient {
+            broker_accounts: ["broker-open", "broker-archived"]
+                .into_iter()
+                .map(|id| BrokerAccount {
+                    id: Some(id.to_string()),
+                    sync_enabled: true,
+                    ..BrokerAccount::default()
+                })
+                .collect(),
+            ..MockBrokerApiClient::default()
+        };
+
+        let result = orchestrator(service).sync_all(&api).await.unwrap();
+
+        let announced: Vec<_> = result
+            .new_accounts
+            .expect("the account without a tracking mode is announced")
+            .into_iter()
+            .map(|account| account.local_account_id)
+            .collect();
+        assert_eq!(announced, ["local-open"]);
+    }
+
+    #[tokio::test]
     async fn cursor_blocked_activity_sync_reports_upserts_without_advancing_cursor() {
         let service = Arc::new(MockSyncService {
             accounts: vec![synced_account(
@@ -880,10 +957,11 @@ mod tests {
         let context = BrokerAccountContext {
             account_type: Some("SECURITIES".into()),
             raw_type: Some("TFSA".into()),
+            authorization_id: Some("auth-1".into()),
         };
         let account = Account {
             account_type: "SECURITIES".into(),
-            meta: Some(r#"{"raw_type":"TFSA"}"#.into()),
+            meta: Some(r#"{"raw_type":"TFSA","brokerage_authorization":"auth-1"}"#.into()),
             ..synced_account("account-1", "broker-1", TrackingMode::Transactions)
         };
         let service = Arc::new(MockSyncService {

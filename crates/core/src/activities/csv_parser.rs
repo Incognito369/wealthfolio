@@ -3,9 +3,12 @@
 //! Provides flexible CSV parsing with auto-detection for delimiter,
 //! encoding, and various formatting options.
 
+use std::collections::HashSet;
+
 use csv::{ReaderBuilder, Terminator};
 use serde::{Deserialize, Serialize};
 
+use super::xlsx_reader;
 use crate::errors::{Error, ValidationError};
 use crate::Result;
 
@@ -92,6 +95,14 @@ pub struct ParsedCsvResult {
     pub errors: Vec<ParseError>,
     /// Total number of data rows (excluding headers and skipped rows)
     pub row_count: usize,
+    /// Ids of the built-in statement importers whose signature the table
+    /// carries. Detection only proposes an importer; the caller chooses.
+    #[serde(default)]
+    pub detected_importers: Vec<String>,
+    /// `"ofx"` when the file is an OFX or QFX statement. Its headers and rows
+    /// then show the transactions, one per row; they are not mapped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
 }
 
 /// Error encountered during CSV parsing.
@@ -137,15 +148,24 @@ impl ParseError {
     }
 }
 
-/// Parses CSV content with the given configuration.
+/// Parses CSV content with the given configuration. An Excel (.xlsx) file is
+/// read into the same rows; delimiter, quote and encoding settings don't apply.
 ///
 /// # Arguments
-/// * `content` - Raw bytes of the CSV file
+/// * `content` - Raw bytes of the CSV or .xlsx file
 /// * `config` - Parsing configuration options
 ///
 /// # Returns
 /// A `ParsedCsvResult` containing headers, rows, detected config, and any errors.
 pub fn parse_csv(content: &[u8], config: &ParseConfig) -> Result<ParsedCsvResult> {
+    if xlsx_reader::is_spreadsheet(content) {
+        return parse_spreadsheet(content, config);
+    }
+
+    if super::ofx_reader::looks_like_ofx(content) {
+        return parse_ofx(content, config);
+    }
+
     let mut errors = Vec::new();
 
     // Handle UTF-8 BOM and convert to string
@@ -169,6 +189,7 @@ pub fn parse_csv(content: &[u8], config: &ParseConfig) -> Result<ParsedCsvResult
     let (headers, rows) = parse_csv_content(&content_str, delimiter_byte, config, &mut errors)?;
 
     let row_count = rows.len();
+    let detected_importers = detect_importers(&headers, &rows);
 
     Ok(ParsedCsvResult {
         headers,
@@ -176,8 +197,86 @@ pub fn parse_csv(content: &[u8], config: &ParseConfig) -> Result<ParsedCsvResult
         detected_config,
         errors,
         row_count,
+        detected_importers,
+        format: None,
     })
 }
+
+/// The built-in importers whose signature the parsed table carries, whether
+/// it came from a CSV or a workbook.
+fn detect_importers(headers: &[String], rows: &[Vec<String>]) -> Vec<String> {
+    wealthfolio_statement_import::builtin::detect(
+        &wealthfolio_statement_import::StatementInput::Table(
+            wealthfolio_statement_import::StatementTable { headers, rows },
+        ),
+    )
+    .into_iter()
+    .map(str::to_string)
+    .collect()
+}
+
+/// Parses the first worksheet of an .xlsx file with the row settings of `config`.
+fn parse_spreadsheet(content: &[u8], config: &ParseConfig) -> Result<ParsedCsvResult> {
+    let mut errors = Vec::new();
+    let records = xlsx_reader::read_xlsx_rows(content, spreadsheet_decimal_separator(config))?;
+
+    // The delimiter and quote settings stay as given: they apply to the next CSV.
+    let mut detected_config = config.clone();
+    detected_config.has_header_row = Some(config.has_header());
+    detected_config.header_row_index = Some(config.header_index());
+    detected_config.skip_top_rows = Some(config.top_skip());
+    detected_config.skip_bottom_rows = Some(config.bottom_skip());
+    detected_config.skip_empty_rows = Some(config.skip_empty());
+
+    let (headers, rows) = shape_records(records, config, &mut errors)?;
+    let row_count = rows.len();
+    let detected_importers = detect_importers(&headers, &rows);
+
+    Ok(ParsedCsvResult {
+        headers,
+        rows,
+        detected_config,
+        errors,
+        row_count,
+        detected_importers,
+        format: None,
+    })
+}
+
+/// The decimal separator the import reads numbers with. A number cell is written
+/// with it, so a template saved for comma decimals doesn't read `1234.5` as 12345.
+/// Mirrors `analyzeNumericColumn` in the frontend: an explicit decimal separator
+/// wins, then a thousands separator implies the other one.
+fn spreadsheet_decimal_separator(config: &ParseConfig) -> char {
+    match (
+        config.decimal_separator.as_deref(),
+        config.thousands_separator.as_deref(),
+    ) {
+        (Some(","), _) => ',',
+        (Some("."), _) => '.',
+        (_, Some(".")) => ',',
+        _ => '.',
+    }
+}
+
+/// An OFX statement's transactions as a table to show; import reads the
+/// statement itself (`interpret_statement`).
+fn parse_ofx(content: &[u8], config: &ParseConfig) -> Result<ParsedCsvResult> {
+    let document = super::ofx_reader::read_ofx(content)?;
+    let (headers, rows) = wealthfolio_statement_import::ofx::inspection_table(&document);
+    Ok(ParsedCsvResult {
+        row_count: rows.len(),
+        headers,
+        rows,
+        detected_config: config.clone(),
+        errors: Vec::new(),
+        detected_importers: Vec::new(),
+        format: Some(OFX_FORMAT.to_string()),
+    })
+}
+
+/// The `format` of a parsed OFX or QFX statement.
+pub const OFX_FORMAT: &str = "ofx";
 
 /// Detects the encoding of raw bytes.
 ///
@@ -286,11 +385,6 @@ fn parse_csv_content(
     errors: &mut Vec<ParseError>,
 ) -> Result<(Vec<String>, Vec<Vec<String>>)> {
     let quote_byte = config.quote_byte();
-    let skip_top = config.top_skip();
-    let skip_bottom = config.bottom_skip();
-    let skip_empty = config.skip_empty();
-    let has_header = config.has_header();
-    let header_index = config.header_index();
 
     // Build CSV reader
     let mut reader = ReaderBuilder::new()
@@ -324,6 +418,22 @@ fn parse_csv_content(
             "CSV file is empty or contains no valid records".to_string(),
         )));
     }
+
+    shape_records(all_records, config, errors)
+}
+
+/// Applies the skip and header settings to a file's records, then pads or trims
+/// each data row to the header's width.
+fn shape_records(
+    all_records: Vec<Vec<String>>,
+    config: &ParseConfig,
+    errors: &mut Vec<ParseError>,
+) -> Result<(Vec<String>, Vec<Vec<String>>)> {
+    let skip_top = config.top_skip();
+    let skip_bottom = config.bottom_skip();
+    let skip_empty = config.skip_empty();
+    let has_header = config.has_header();
+    let header_index = config.header_index();
 
     // Skip top rows
     let start_index = skip_top;
@@ -369,13 +479,12 @@ fn parse_csv_content(
     // Extract headers
     let (headers, data_rows) = if has_header {
         let effective_header_index = header_index.min(filtered_records.len().saturating_sub(1));
-        let headers = filtered_records
-            .get(effective_header_index)
-            .cloned()
-            .unwrap_or_default()
-            .iter()
-            .map(|h| h.trim().to_string())
-            .collect();
+        let headers = unique_headers(
+            filtered_records
+                .get(effective_header_index)
+                .cloned()
+                .unwrap_or_default(),
+        );
 
         // Data rows are everything after the header row
         let data: Vec<Vec<String>> = filtered_records
@@ -417,6 +526,42 @@ fn parse_csv_content(
         .collect();
 
     Ok((headers, normalized_rows))
+}
+
+/// Headers trimmed, never blank and never repeated, so a mapping names one
+/// column. A blank header is named after its position, like headerless files.
+/// When a name repeats, the last copy keeps it, because the activity import
+/// has always read the last of two same-named columns (#2669); earlier copies
+/// become "Name (1)", "Name (2)", ...
+fn unique_headers(raw: Vec<String>) -> Vec<String> {
+    let names: Vec<String> = raw
+        .iter()
+        .enumerate()
+        .map(|(index, header)| match header.trim() {
+            "" => format!("Column{}", index + 1),
+            trimmed => trimmed.to_string(),
+        })
+        .collect();
+    let plain: HashSet<&str> = names.iter().map(String::as_str).collect();
+    let mut taken: HashSet<String> = HashSet::new();
+    let mut unique = vec![String::new(); names.len()];
+    for index in (0..names.len()).rev() {
+        let name = &names[index];
+        if taken.insert(name.clone()) {
+            unique[index] = name.clone();
+            continue;
+        }
+        let mut copy = names[..index].iter().filter(|other| *other == name).count() + 1;
+        loop {
+            let candidate = format!("{name} ({copy})");
+            if !plain.contains(candidate.as_str()) && taken.insert(candidate.clone()) {
+                unique[index] = candidate;
+                break;
+            }
+            copy += 1;
+        }
+    }
+    unique
 }
 
 #[cfg(test)]
@@ -617,5 +762,29 @@ mod tests {
         let result = parse_csv(content, &config).unwrap();
 
         assert_eq!(result.rows[0][1], "New York");
+    }
+
+    #[test]
+    fn repeated_headers_keep_the_plain_name_on_the_last_copy() {
+        let csv = "date,symbol,quantity,symbol\n2026-10-01,NOT A TICKER,1,AAPL\n";
+        let result = parse_csv(csv.as_bytes(), &ParseConfig::default()).unwrap();
+        assert_eq!(
+            result.headers,
+            vec!["date", "symbol (1)", "quantity", "symbol"]
+        );
+        assert_eq!(result.rows[0][3], "AAPL");
+    }
+
+    #[test]
+    fn headers_are_trimmed_named_when_blank_and_unique() {
+        let headers = |raw: &[&str]| unique_headers(raw.iter().map(|h| h.to_string()).collect());
+        assert_eq!(
+            headers(&[" a ", "", "b", "  "]),
+            vec!["a", "Column2", "b", "Column4"]
+        );
+        assert_eq!(headers(&["a", "a", "a"]), vec!["a (1)", "a (2)", "a"]);
+        // A renamed copy never takes a name the file already uses.
+        assert_eq!(headers(&["a", "a (1)", "a"]), vec!["a (2)", "a (1)", "a"]);
+        assert_eq!(headers(&["Column2", ""]), vec!["Column2 (1)", "Column2"]);
     }
 }

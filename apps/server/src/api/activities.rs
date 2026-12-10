@@ -12,8 +12,9 @@ use wealthfolio_core::activities::{
     ActivitySearchResponse, ActivitySplitEffect, ActivityUpdate, ConvertToTransferRequest,
     ImportActivitiesResult, ImportAssetCandidate, ImportAssetPreviewItem, ImportMappingData,
     ImportTemplateData, InternalTransferPairRequest, InternalTransferPairResponse,
-    LinkTransferPairsResult, NewActivity, ParseConfig, ParsedCsvResult, TransferMatchCandidate,
-    TransferMatchCandidateRequest, TransferMatchReview, TransferPairLinkRequest,
+    InterpretStatementRequest, InterpretedStatement, LinkTransferPairsResult, NewActivity,
+    ParseConfig, ParsedCsvResult, TransferMatchCandidate, TransferMatchCandidateRequest,
+    TransferMatchReview, TransferPairLinkRequest,
 };
 use wealthfolio_core::utils::time_utils::{
     local_date_range_utc_bounds, parse_user_timezone_or_default,
@@ -527,6 +528,45 @@ async fn parse_csv_endpoint(
     Ok(Json(result))
 }
 
+/// Multipart, as `parse_csv_endpoint`: the statement in `file`, and the
+/// rest of the request as JSON in `request`.
+async fn interpret_statement_endpoint(
+    mut multipart: Multipart,
+) -> ApiResult<Json<InterpretedStatement>> {
+    let bad_request = |message: String| crate::error::ApiError::BadRequest(message);
+    let mut content: Option<Vec<u8>> = None;
+    let mut request: Option<InterpretStatementRequest> = None;
+
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|e| bad_request(format!("Failed to read multipart field: {}", e)))?
+    {
+        let name = field.name().unwrap_or("").to_string();
+        let bytes = field
+            .bytes()
+            .await
+            .map_err(|e| bad_request(format!("Failed to read field {}: {}", name, e)))?;
+        match name.as_str() {
+            "file" => content = Some(bytes.to_vec()),
+            "request" => {
+                request = Some(
+                    serde_json::from_slice(&bytes)
+                        .map_err(|e| bad_request(format!("Invalid request JSON: {}", e)))?,
+                );
+            }
+            _ => {}
+        }
+    }
+
+    let content =
+        content.ok_or_else(|| bad_request("Missing file in multipart request".to_string()))?;
+    let request =
+        request.ok_or_else(|| bad_request("Missing request in multipart request".to_string()))?;
+    let result = wealthfolio_core::activities::interpret_statement(&content, request)?;
+    Ok(Json(result))
+}
+
 /// Imports send every row of a CSV in one request; axum's 2 MB default rejects
 /// a few thousand rows with 413 Payload Too Large.
 const IMPORT_BODY_LIMIT: usize = 64 * 1024 * 1024;
@@ -584,6 +624,10 @@ pub fn router<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route(
             "/activities/import/parse",
             post(parse_csv_endpoint).layer(DefaultBodyLimit::max(IMPORT_BODY_LIMIT)),
+        )
+        .route(
+            "/activities/import/interpret",
+            post(interpret_statement_endpoint).layer(DefaultBodyLimit::max(IMPORT_BODY_LIMIT)),
         )
         .route(
             "/activities/import/mapping",

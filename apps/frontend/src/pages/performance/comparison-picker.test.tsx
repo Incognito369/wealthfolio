@@ -154,6 +154,17 @@ describe("AddChartPicker", () => {
 
     expect(onAdd).toHaveBeenCalledWith([expect.objectContaining({ id: "a" })], "monthly");
   });
+
+  it("adds a realized gains card with the one account picked, from accounts only", async () => {
+    const onAdd = vi.fn();
+    wrap(<AddChartPicker onAdd={onAdd} suggestions={[]} isMobile={false} />);
+
+    await chooseKind("Realized gains");
+    expect(screen.queryByRole("option", { name: /^S&P 500/ })).toBeNull();
+    await userEvent.click(screen.getByRole("option", { name: /Brokerage/ }));
+
+    expect(onAdd).toHaveBeenCalledWith([expect.objectContaining({ id: "a" })], "realized");
+  });
 });
 
 describe("AccountPicker", () => {
@@ -165,7 +176,14 @@ describe("AccountPicker", () => {
       name: "All Portfolio",
       accountScope: { type: "all" },
     };
-    wrap(<AccountPicker item={allPortfolio} onSelect={onSelect} isMobile={false} />);
+    wrap(
+      <AccountPicker
+        item={allPortfolio}
+        onSelect={onSelect}
+        isMobile={false}
+        description="See its monthly returns."
+      />,
+    );
 
     await userEvent.click(screen.getByRole("button", { name: /^Change account/ }));
     expect(screen.queryByRole("option", { name: /^S&P 500/ })).toBeNull();
@@ -173,5 +191,20 @@ describe("AccountPicker", () => {
 
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
     expect(screen.queryByRole("option", { name: /Brokerage/ })).toBeNull();
+  });
+
+  it("describes on a phone what its card shows", async () => {
+    const brokerage: TrackedItem = { id: "a", type: "account", name: "Brokerage" };
+    wrap(
+      <AccountPicker
+        item={brokerage}
+        onSelect={vi.fn()}
+        isMobile={true}
+        description="See its realized gains."
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /^Change account/ }));
+    expect(await screen.findByText("See its realized gains.")).toBeInTheDocument();
   });
 });

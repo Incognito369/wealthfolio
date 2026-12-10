@@ -84,6 +84,8 @@ import type {
   NetworkRequest as SDKNetworkRequest,
   NetworkResponse as SDKNetworkResponse,
   Permission,
+  RedirectFlowOptions,
+  RedirectFlowResult,
   SpendCategory,
   SpendCategoryKind,
 } from "@wealthfolio/addon-sdk";
@@ -377,6 +379,9 @@ export interface InternalHostAPI {
 
   // Navigation functions
   navigateToRoute(route: string): Promise<void>;
+  openExternalUrl(url: string): Promise<void>;
+  getAddonRedirectUri(): Promise<string>;
+  startAddonRedirectFlow(options: RedirectFlowOptions): Promise<RedirectFlowResult>;
 
   // Query functions
   getQueryClient(): unknown;
@@ -981,6 +986,18 @@ export function createSDKHostAPIBridge(
     navigation: {
       navigate: async (route: string) => {
         return internalAPI.navigateToRoute(route);
+      },
+      openExternal: async (url: string) => {
+        guard?.assertCanUse("external-links", "openExternal");
+        return internalAPI.openExternalUrl(url);
+      },
+      // The address reveals nothing beyond the addon id, so it needs no permission.
+      getRedirectUri: async () => {
+        return internalAPI.getAddonRedirectUri();
+      },
+      startRedirectFlow: async (options: RedirectFlowOptions) => {
+        guard?.assertCanUse("external-links", "startRedirectFlow");
+        return internalAPI.startAddonRedirectFlow(options);
       },
     },
 

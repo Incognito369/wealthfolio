@@ -92,7 +92,7 @@ export * from "../shared/accounts";
 
 // Activity Commands
 export * from "../shared/activities";
-export { parseCsv } from "./activities";
+export { interpretStatement, parseCsv } from "./activities";
 
 // Portfolio Commands
 export * from "../shared/portfolio";
@@ -251,6 +251,7 @@ export {
   listenBrokerSyncError,
   listenNavigateToRoute,
   listenDeepLink,
+  listenAddonRedirect,
   getCurrentDeepLinks,
 } from "./events";
 

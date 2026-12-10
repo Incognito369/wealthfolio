@@ -1,6 +1,21 @@
-import type { AddonContext, Permission, SidebarItemConfig } from "@wealthfolio/addon-sdk";
+import type {
+  AddonContext,
+  Permission,
+  RedirectFlowOptions,
+  SidebarItemConfig,
+} from "@wealthfolio/addon-sdk";
 import { toast } from "sonner";
 import { createPermissionGuard, createSDKHostAPIBridge, type PermissionGuard } from "./type-bridge";
+import { normalizeAddonExternalUrl } from "./addon-external-url";
+import { requestAddonExternalUrlConfirmation } from "./addon-external-url-confirm";
+import {
+  assertAddonRedirectFlowsAvailable,
+  cancelAddonRedirectFlow,
+  getAddonRedirectUri,
+  normalizeAddonRedirectState,
+  startAddonRedirectFlow,
+} from "./addon-redirect-flow";
+import { profileScope } from "@/features/profiles/session";
 import { getDurableNavItems, getDurableRoutes } from "./contribution-registry";
 
 import {
@@ -59,7 +74,7 @@ import { getSpendingContext } from "@/features/spending/adapters/settings";
 import { getBudgetReadonly, upsertBudgetTarget } from "@/features/spending/adapters/budget";
 import { listEvents, listEventTypes } from "@/features/spending/adapters/events";
 import { getSpendingReport } from "@/features/spending/adapters/reports";
-import { openCsvFileDialog, openFileSaveDialog } from "@/adapters";
+import { openCsvFileDialog, openFileSaveDialog, openUrlInBrowser } from "@/adapters";
 import { createGoal, getGoals, getGoalFunding, saveGoalFunding, updateGoal } from "@/adapters";
 import {
   listenFileDrop as listenImportFileDrop,
@@ -470,9 +485,16 @@ function createAddonScopedStorage(addonId: string) {
   };
 }
 
+interface AddonHostAPIOptions {
+  /** Name shown to the user when the addon asks to open a page. */
+  addonName?: string;
+  approvedNetworkHosts?: readonly string[];
+}
+
 export function createAddonHostAPI(
   addonId: string,
   permissions?: Permission[],
+  { addonName, approvedNetworkHosts = [] }: AddonHostAPIOptions = {},
 ): AddonContext["api"] {
   const permissionGuard = createPermissionGuard(addonId, permissions);
   const baseAPI = createSDKHostAPIBridge(
@@ -601,6 +623,60 @@ export function createAddonHostAPI(
         } else {
           navigateWithoutReload(route);
         }
+      },
+      openExternalUrl: async (url: string) => {
+        const normalizedUrl = normalizeAddonExternalUrl(url, approvedNetworkHosts);
+        const confirmed = await requestAddonExternalUrlConfirmation({
+          addonId,
+          addonName: addonName || addonId,
+          // `host` keeps a non-default port, so the user sees where the page opens.
+          host: new URL(normalizedUrl).host,
+        });
+        if (!confirmed) {
+          throw new Error("The user declined to open the external URL");
+        }
+        try {
+          await openUrlInBrowser(normalizedUrl);
+        } catch {
+          // Launcher errors can echo the URL, and this message reaches the host log.
+          throw new Error("Could not open the external URL");
+        }
+      },
+      getAddonRedirectUri: async () => getAddonRedirectUri(addonId),
+      startAddonRedirectFlow: async (options: RedirectFlowOptions) => {
+        // Nothing is awaited before the confirmation request, so an addon that
+        // stops meanwhile cannot leave a dialog behind (see stopRuntime).
+        const { url, state } = (options ?? {}) as Partial<RedirectFlowOptions>;
+        const normalizedUrl = normalizeAddonExternalUrl(url, approvedNetworkHosts);
+        const expectedState = normalizeAddonRedirectState(state);
+        assertAddonRedirectFlowsAvailable();
+        const confirmed = await requestAddonExternalUrlConfirmation({
+          addonId,
+          addonName: addonName || addonId,
+          host: new URL(normalizedUrl).host,
+          returnsResult: true,
+        });
+        if (!confirmed) {
+          throw new Error("The user declined to open the external URL");
+        }
+        let scopeId: string;
+        try {
+          scopeId = profileScope();
+        } catch {
+          throw new Error("Sign-in results cannot be received right now");
+        }
+        // Registered before the page opens, so the callback always finds it.
+        const result = startAddonRedirectFlow(addonId, expectedState, scopeId);
+        // The flow can end while the page is opening, as when the addon stops.
+        void result.catch(() => undefined);
+        try {
+          await openUrlInBrowser(normalizedUrl);
+        } catch {
+          // A newer call may have replaced this flow while the page was opening.
+          cancelAddonRedirectFlow(addonId, result);
+          throw new Error("Could not open the external URL");
+        }
+        return result;
       },
 
       getQueryClient: () => undefined,

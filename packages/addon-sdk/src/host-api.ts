@@ -932,6 +932,88 @@ export interface NavigationAPI {
    * @returns Promise that resolves when navigation is complete
    */
   navigate(route: string): Promise<void>;
+
+  /**
+   * Open an HTTPS page in the user's default browser.
+   *
+   * Requires the `external-links` permission. The URL must be absolute, use
+   * `https:`, carry no credentials, and point to a host the user approved in
+   * the manifest's `network` section: exact hosts only; wildcard entries are
+   * ignored. Local hosts and IP addresses are refused.
+   *
+   * Each call asks the user to confirm, showing the addon name and the host
+   * (with its port when not 443), and the host opens the page from that click.
+   * Only one request can wait for confirmation at a time. Calls made before
+   * the addon has finished loading, such as from `enable()`, once it is
+   * stopping, or while Wealthfolio cannot show the dialog are refused.
+   * @param url The absolute HTTPS URL to open
+   * @returns Promise that resolves once the user confirmed and the host handed
+   * the URL on. On desktop the system launcher received it; on web the browser
+   * was only asked to open a tab, which a popup blocker can still stop. It
+   * rejects when the addon is loading or stopping, the dialog cannot be shown,
+   * the user declines, or another request is already waiting. Keep a fallback
+   * such as showing the link with a copy button, even after the call resolves.
+   */
+  openExternal(url: string): Promise<void>;
+
+  /**
+   * The address a sign-in provider, or the relay page you host, must send the
+   * user back to: `wealthfolio://addon/<addon-id>/callback`.
+   * @returns Promise with the exact callback address for this addon
+   */
+  getRedirectUri(): Promise<string>;
+
+  /**
+   * Open a provider sign-in page and wait for its redirect back to this addon.
+   * Desktop app only: on web and mobile the call is refused.
+   *
+   * Requires the `external-links` permission. The URL goes through the same
+   * checks and the same user confirmation as `openExternal`; the dialog also
+   * says that the result comes back to this addon. Before the page opens, the
+   * host remembers this addon, the profile session and the expected `state`.
+   * The provider, or the relay page you host, must then open
+   * `getRedirectUri()` with the `state` and either `code` or `error` in the
+   * query string. Only a callback with the exact route and the same `state`
+   * is delivered, once, to this addon alone.
+   *
+   * One flow waits per addon: a new call replaces the previous one, which then
+   * rejects and no longer accepts its callback.
+   * @param options.url The absolute HTTPS URL of the provider sign-in page
+   * @param options.state The OAuth `state` sent to the provider: 16 to 512
+   * characters among `A-Z a-z 0-9 . _ ~ -`. Generate it randomly for each call.
+   * @returns Promise with the callback's `state`, `code`, `error` and
+   * `errorDescription` (`error_description`). It rejects when the addon is
+   * loading or stopping, the dialog cannot be shown, the user declines, the
+   * flow is replaced, the addon stops or reloads, the profile locks or has
+   * expired when the callback arrives, or no callback arrives within 10
+   * minutes. Keep a fallback such as pasting the callback address by hand.
+   * Public OAuth clients should use PKCE with `S256` with their provider.
+   */
+  startRedirectFlow(options: RedirectFlowOptions): Promise<RedirectFlowResult>;
+}
+
+/**
+ * Options for `navigation.startRedirectFlow`
+ */
+export interface RedirectFlowOptions {
+  /** Absolute HTTPS URL of the provider sign-in page */
+  url: string;
+  /** OAuth `state` the provider sends back unchanged */
+  state: string;
+}
+
+/**
+ * Parsed callback delivered by `navigation.startRedirectFlow`
+ */
+export interface RedirectFlowResult {
+  /** Authorization code, when the sign-in succeeded */
+  code?: string;
+  /** The `state` of the flow, as sent to the provider */
+  state: string;
+  /** Error code, when the provider reports a failure */
+  error?: string;
+  /** Error description from the provider (`error_description`) */
+  errorDescription?: string;
 }
 
 /**

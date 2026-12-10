@@ -670,6 +670,7 @@ async fn build_context(
         .with_event_sink(domain_event_sink.clone())
         .with_timezone(timezone.clone())
         .with_snapshot_service(snapshot_service.clone())
+        .with_spending_settings(spending_settings_service.clone())
         .with_quote_store(market_data_repo.clone()),
     );
 
@@ -735,6 +736,8 @@ async fn build_context(
         portfolio_job_binding.clone(),
         fx_service.clone(),
         alternative_asset_service.clone(),
+        allocation_target_service.clone(),
+        drift_service.clone(),
     ));
     let agent_environment: Arc<dyn wealthfolio_agent_tools::AgentEnvironment> =
         ai_environment.clone();

@@ -298,7 +298,7 @@ impl SyncProgressReporter for EventBusProgressReporter {
         } else {
             self.event_bus.publish(ServerEvent::with_payload(
                 BROKER_SYNC_ERROR,
-                serde_json::json!({ "error": result.message }),
+                result.error_event_payload(),
             ));
         }
     }
@@ -1390,6 +1390,7 @@ mod tests {
             disabled_date: None,
             updated_at: None,
             name: None,
+            known_limitations: Vec::new(),
         }
     }
 

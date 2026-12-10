@@ -289,6 +289,123 @@ describe("Addon Type Bridge", () => {
       });
     });
 
+    it("requires the external-links permission to open external URLs", async () => {
+      const mockOpenExternalUrl = vi.fn().mockResolvedValue(undefined);
+      const internalAPI = {
+        openExternalUrl: mockOpenExternalUrl,
+        logError: vi.fn(),
+        logInfo: vi.fn(),
+        logWarn: vi.fn(),
+        logTrace: vi.fn(),
+        logDebug: vi.fn(),
+      } as unknown as InternalHostAPI;
+
+      const networkOnlyAPI = createSDKHostAPIBridge(
+        internalAPI,
+        "test-addon",
+        createPermissionGuard("test-addon", [
+          {
+            category: "network",
+            purpose: "Network access",
+            functions: [{ name: "request", isDeclared: true, isDetected: false }],
+          },
+        ]),
+      );
+      await expect(
+        networkOnlyAPI.navigation.openExternal("https://auth.example.com/"),
+      ).rejects.toMatchObject({ name: "AddonPermissionDenied" });
+
+      // Detected but undeclared usage is still denied.
+      const detectedOnlyAPI = createSDKHostAPIBridge(
+        internalAPI,
+        "test-addon",
+        createPermissionGuard("test-addon", [
+          {
+            category: "external-links",
+            purpose: "Detected",
+            functions: [{ name: "openExternal", isDeclared: false, isDetected: true }],
+          },
+        ]),
+      );
+      await expect(
+        detectedOnlyAPI.navigation.openExternal("https://auth.example.com/"),
+      ).rejects.toMatchObject({ name: "AddonPermissionDenied" });
+      expect(mockOpenExternalUrl).not.toHaveBeenCalled();
+
+      const allowedAPI = createSDKHostAPIBridge(
+        internalAPI,
+        "test-addon",
+        createPermissionGuard("test-addon", [
+          {
+            category: "external-links",
+            purpose: "Open the provider sign-in page",
+            functions: [{ name: "openExternal", isDeclared: true, isDetected: false }],
+          },
+        ]),
+      );
+      await allowedAPI.navigation.openExternal("https://auth.example.com/");
+      expect(mockOpenExternalUrl).toHaveBeenCalledWith("https://auth.example.com/");
+    });
+
+    it("requires the startRedirectFlow permission, but not for the callback address", async () => {
+      const mockStartRedirectFlow = vi.fn().mockResolvedValue({ state: "s" });
+      const mockGetRedirectUri = vi
+        .fn()
+        .mockResolvedValue("wealthfolio://addon/test-addon/callback");
+      const internalAPI = {
+        startAddonRedirectFlow: mockStartRedirectFlow,
+        getAddonRedirectUri: mockGetRedirectUri,
+        logError: vi.fn(),
+        logInfo: vi.fn(),
+        logWarn: vi.fn(),
+        logTrace: vi.fn(),
+        logDebug: vi.fn(),
+      } as unknown as InternalHostAPI;
+      const flow = { url: "https://auth.example.com/", state: "state-0123456789abcdef" };
+
+      // Declaring openExternal alone does not allow redirect flows.
+      const linksOnlyAPI = createSDKHostAPIBridge(
+        internalAPI,
+        "test-addon",
+        createPermissionGuard("test-addon", [
+          {
+            category: "external-links",
+            purpose: "Open pages",
+            functions: [{ name: "openExternal", isDeclared: true, isDetected: false }],
+          },
+        ]),
+      );
+      await expect(linksOnlyAPI.navigation.startRedirectFlow(flow)).rejects.toMatchObject({
+        name: "AddonPermissionDenied",
+      });
+      expect(mockStartRedirectFlow).not.toHaveBeenCalled();
+      await expect(linksOnlyAPI.navigation.getRedirectUri()).resolves.toBe(
+        "wealthfolio://addon/test-addon/callback",
+      );
+
+      const allowedAPI = createSDKHostAPIBridge(
+        internalAPI,
+        "test-addon",
+        createPermissionGuard("test-addon", [
+          {
+            category: "external-links",
+            purpose: "Sign in at the provider",
+            functions: [{ name: "startRedirectFlow", isDeclared: true, isDetected: false }],
+          },
+        ]),
+      );
+      await allowedAPI.navigation.startRedirectFlow(flow);
+      expect(mockStartRedirectFlow).toHaveBeenCalledWith(flow);
+    });
+
+    it("exposes external-links as a high-risk consent category", () => {
+      expect(isBaselineCategory("external-links")).toBe(false);
+      expect(getPermissionCategory("external-links")).toMatchObject({
+        functions: ["openExternal", "startRedirectFlow"],
+        riskLevel: "high",
+      });
+    });
+
     it("wires activities.* transfer methods to their internal implementations", () => {
       const mockGetTransferPair = vi.fn().mockResolvedValue({ transferOut: {}, transferIn: {} });
       const mockFindCandidates = vi.fn().mockResolvedValue([]);
