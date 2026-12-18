@@ -1488,6 +1488,59 @@ describe("PerformancePage comparisons", () => {
     expect(within(panel).queryByRole("button", { name: /Annualized/ })).toBeNull();
   });
 
+  it("says a holdings account has no ratios over its full history, not that values are missing", async () => {
+    const risk = (note: string) => ({
+      volatility: 0.2,
+      maxDrawdown: -0.1,
+      sharpeUnavailableReason: note,
+      sortinoUnavailableReason: note,
+      calmarUnavailableReason: note,
+    });
+    const line = (id: string, name: string, twrReason: string, note: string) => ({
+      ...resultWithWarning,
+      id,
+      name,
+      dataQuality: { status: "ok", warnings: [], notApplicableReasons: [] },
+      returns: {
+        twr: { unavailableReasonCode: twrReason },
+        moneyWeighted: {},
+        returnOnCost: { period: 0.3 },
+      },
+      risk: risk(note),
+    });
+    mocks.performance.mockReturnValue({
+      data: [
+        // Its first year too: waiting would not bring the ratios.
+        line(
+          ALL_PORTFOLIO_ITEM.id,
+          ALL_PORTFOLIO_ITEM.name,
+          "HOLDINGS_TWR_NOT_APPLICABLE",
+          "UNDER_A_YEAR",
+        ),
+        // This one does lack values.
+        line("a", "Brokerage", "TWR_COVERAGE_UNAVAILABLE", "INCOMPLETE_HISTORY"),
+      ],
+      isLoading: false,
+      hasErrors: false,
+      errorMessages: [],
+      displayDateRange: "",
+    });
+    saveFirstChart([ALL_PORTFOLIO_ITEM, brokerageItem], ALL_PORTFOLIO_ITEM.id);
+    renderPage();
+
+    const fullHistory = /^Not available over the full history of an account tracked by holdings/;
+    const missing = "Some values in this period are missing";
+    const table = await screen.findByRole("table", { name: "Compared series" });
+    const [holdingsRow, brokerageRow] = within(table).getAllByRole("row").slice(1);
+    expect(within(holdingsRow).getByTitle(fullHistory)).toBeInTheDocument();
+    expect(within(brokerageRow).getByTitle(missing)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Volatility" }));
+    const panel = await screen.findByRole("dialog", { name: "Risk" });
+    expect(within(panel).getAllByText(fullHistory)).toHaveLength(3);
+    expect(within(panel).queryByText(missing)).toBeNull();
+  });
+
   it("reads a ratio beside the other lines' and draws them on the risk map", async () => {
     const line = (id: string, name: string, risk: Record<string, unknown>) => ({
       ...resultWithWarning,
@@ -1701,7 +1754,7 @@ describe("PerformancePage comparisons", () => {
     });
     renderPage();
 
-    expect(await screen.findByText("Annualized")).toBeVisible();
+    expect(await screen.findByText("Annualized MWR")).toBeVisible();
     expect(screen.getAllByText("+12.00%").length).toBeGreaterThanOrEqual(2);
   });
 
@@ -1740,7 +1793,11 @@ describe("PerformancePage comparisons", () => {
       expect(trigger).toHaveTextContent("25");
       await userEvent.click(trigger);
       const dialog = await screen.findByRole("dialog");
-      expect(within(dialog).getByRole("note", { name: "Partial data" })).toHaveTextContent(warning);
+      const note = within(dialog).getByRole("note", { name: "Partial data" });
+      expect(note).toHaveTextContent(warning);
+      // The panel is already the breakdown, so it doesn't point to the metric again.
+      expect(note).toHaveTextContent("Total profit or loss over the selected period.");
+      expect(note).not.toHaveTextContent(/Open the metric/i);
       expect(within(dialog).getByText("Partial data")).toBeVisible();
     },
   );

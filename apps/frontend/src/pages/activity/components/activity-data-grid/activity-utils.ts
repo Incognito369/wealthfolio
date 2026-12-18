@@ -1,3 +1,4 @@
+import { parseDateTimeInTimezone } from "@wealthfolio/ui";
 import i18n from "i18next";
 import { getActivityCurrencyPatch } from "../../activity-currency";
 import {
@@ -11,7 +12,7 @@ import { buildAssetResolutionInput, normalizeOptionalString } from "@/lib/asset-
 import { ActivityStatus, ActivityType, SUBTYPES_BY_ACTIVITY_TYPE } from "@/lib/constants";
 import { chargeLinesForCopy } from "@/lib/activity-charges";
 import type { Account } from "@/lib/types";
-import { normalizeDecimalString, parseLocalDateTime } from "@/lib/utils";
+import { normalizeDecimalString } from "@/lib/utils";
 import type {
   ActivityCreatePayload,
   ActivityUpdatePayload,
@@ -229,13 +230,12 @@ export function createDraftTransaction(
   fallbackCurrency: string,
 ): LocalTransaction {
   const defaultAccount = accounts.find((account) => account.isActive) ?? accounts[0];
-  const now = new Date();
+  const now = new Date().toISOString();
 
   return {
     id: generateTempActivityId(),
     activityType: ActivityType.BUY,
-    // Use ISO string to match server data format for consistent sorting
-    date: now.toISOString() as unknown as Date,
+    date: now,
     quantity: null,
     unitPrice: null,
     amount: null,
@@ -302,6 +302,18 @@ function applySplitDefaults(transaction: LocalTransaction): LocalTransaction {
   };
 }
 
+/** Whether a row's amount follows from its other fields rather than being typed. */
+export function hasAutomaticAmount(
+  activityType: string | undefined,
+  subtype: string | null | undefined,
+): boolean {
+  return (
+    activityType === ActivityType.BUY ||
+    activityType === ActivityType.SELL ||
+    isAssetBackedIncomeSubtype(activityType ?? "", subtype)
+  );
+}
+
 /**
  * Fills the amount cell with a preview. The multiplier here is the row's
  * creation-time seed falling back to the instrument default - an approximation
@@ -352,6 +364,7 @@ export function applyTransactionUpdate(params: TransactionUpdateParams): LocalTr
     assetCurrencyLookup,
     fallbackCurrency,
     resolveTransactionCurrency,
+    timezone,
   } = params;
 
   let updated: LocalTransaction = { ...transaction };
@@ -362,9 +375,10 @@ export function applyTransactionUpdate(params: TransactionUpdateParams): LocalTr
 
   if (field === "date") {
     if (typeof value === "string") {
-      updated = { ...updated, date: parseLocalDateTime(value) };
+      const date = parseDateTimeInTimezone(value, timezone);
+      if (date) updated = { ...updated, date: date.toISOString() };
     } else if (value instanceof Date) {
-      updated = { ...updated, date: value };
+      updated = { ...updated, date: value.toISOString() };
     }
   } else if (field === "quantity") {
     const newQty = normalizedDecimalOrNull(value);
@@ -448,10 +462,7 @@ export function applyTransactionUpdate(params: TransactionUpdateParams): LocalTr
     const nextSubtype = isSubtypeAllowedForActivityType(nextActivityType, updated.subtype)
       ? updated.subtype
       : undefined;
-    const nextHasAutomaticAmount =
-      nextActivityType === ActivityType.BUY ||
-      nextActivityType === ActivityType.SELL ||
-      isAssetBackedIncomeSubtype(nextActivityType, nextSubtype);
+    const nextHasAutomaticAmount = hasAutomaticAmount(nextActivityType, nextSubtype);
 
     updated = {
       ...updated,
@@ -542,7 +553,7 @@ export function applyTransactionUpdate(params: TransactionUpdateParams): LocalTr
   if (FINAL_AMOUNT_INPUT_FIELDS.has(field)) {
     updated = applyAutomaticFinalAmount(updated);
   }
-  return { ...updated, updatedAt: new Date() };
+  return { ...updated, updatedAt: new Date().toISOString() };
 }
 
 /**
@@ -673,10 +684,7 @@ export function buildSavePayload(
       id: transaction.id,
       accountId: transaction.accountId,
       activityType: transaction.activityType,
-      activityDate:
-        transaction.date instanceof Date
-          ? transaction.date.toISOString()
-          : new Date(transaction.date).toISOString(),
+      activityDate: transaction.date,
       // Activity data
       subtype: transaction.subtype ?? undefined,
       quantity: toDecimalString(transaction.quantity),
